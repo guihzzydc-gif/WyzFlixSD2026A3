@@ -1,0 +1,21 @@
+export const VOD_CATEGORIES: { id: number; name: string }[] = [
+  { id: 1, name: "Ação" },
+  { id: 2, name: "Animação" },
+  { id: 23, name: "Anime" },
+  { id: 3, name: "Aventura" },
+  { id: 4, name: "Biografia" },
+  { id: 5, name: "Comédia" },
+  { id: 7, name: "Documentário" },
+  { id: 8, name: "Drama" },
+  { id: 10, name: "Família" },
+  { id: 11, name: "Fantasia" },
+  { id: 13, name: "Ficção Científica" },
+  { id: 14, name: "Guerra" },
+  { id: 15, name: "História" },
+  { id: 17, name: "Mistério" },
+  { id: 19, name: "Policial" },
+  { id: 20, name: "Romance" },
+  { id: 21, name: "Suspense" },
+  { id: 22, name: "Terror" },
+  { id: 9, name: "Faroeste" }
+];

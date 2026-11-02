@@ -1,0 +1,2 @@
+file 'c:\Users\Administrator\Desktop\Wyz Bots\Wyz Bots (Flix)\src\assets\video.mp4'
+file 'http://localhost:6060/api/video/5270?type=vod'

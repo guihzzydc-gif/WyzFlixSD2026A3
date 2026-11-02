@@ -1,0 +1,32 @@
+.catalog-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 0; margin-bottom:24px; scroll-margin-top:100px; border-block:1px solid var(--t-border); }
+.catalog-title-search { display:flex; align-items:center; flex:1 1 260px; min-width:0; gap:10px; padding:0 14px; height:48px; background:var(--t-surface); border:1px solid var(--t-border); border-radius:12px; color:var(--t-muted); }
+.catalog-title-search:focus-within { border-color:var(--t-focus); }
+.catalog-title-search input { min-width:0; width:100%; height:100%; background:transparent; color:var(--t-text); font-size:14px; outline:none; }
+.catalog-title-search input::placeholder { color:var(--t-muted); }
+.catalog-filter-trigger { display:flex; align-items:center; gap:10px; min-width:160px; max-width:300px; min-height:48px; padding:10px 14px; background:var(--t-surface); color:var(--t-text); border:1px solid var(--t-border); border-radius:12px; font-size:13px; text-align:left; cursor:pointer; }
+.catalog-filter-trigger>span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.catalog-filter-trigger>svg { flex-shrink:0; color:var(--t-muted); }
+.catalog-filter-trigger:hover,.catalog-filter-trigger[data-state=open] { border-color:var(--t-focus); background:var(--t-raised); }
+.catalog-filter-trigger[data-state=open] .catalog-filter-chevron { transform:rotate(180deg); color:var(--t-focus); }
+.catalog-filter-trigger:disabled { opacity:.5; cursor:wait; }
+.catalog-filter-menu { z-index:180; width:340px; max-width:calc(100vw - 24px); max-height:var(--radix-popover-content-available-height); padding:6px; border:1px solid var(--t-border); border-radius:16px; background:var(--t-surface); color:var(--t-text); box-shadow:0 12px 32px #0005; overflow:hidden; transform-origin:var(--radix-popover-content-transform-origin); }
+.catalog-filter-search { display:flex; align-items:center; gap:10px; padding:0 10px; height:48px; border-bottom:1px solid var(--t-border); color:var(--t-muted); }
+.catalog-filter-search input { min-width:0; flex:1; height:100%; outline:none; background:transparent; color:var(--t-text); font-size:14px; border-radius:0; }
+.catalog-filter-search:focus-within { border-color:var(--t-focus); }
+.catalog-filter-search input::placeholder { color:var(--t-muted); }
+.catalog-filter-options { max-height:min(320px,calc(var(--radix-popover-content-available-height) - 68px)); overflow-y:auto; overflow-x:hidden; scrollbar-width:none; overscroll-behavior:contain; padding-top:6px; scroll-padding:6px; }
+.catalog-filter-options::-webkit-scrollbar { display:none; }
+.catalog-filter-option { display:flex; align-items:center; gap:10px; min-height:48px; padding:10px; margin:2px 0; border-radius:9px; cursor:pointer; font-size:14px; }
+.catalog-filter-option[data-selected=true] { background:var(--t-raised); }
+.catalog-filter-option[data-current=true] .catalog-filter-label { color:var(--t-focus); }
+.catalog-filter-check { display:grid; place-items:center; flex:0 0 20px; width:20px; height:20px; color:var(--t-on-accent); border-radius:6px; }
+.catalog-filter-option[data-current=true] .catalog-filter-check { background:var(--t-accent); }
+.catalog-filter-label { flex:1; min-width:0; overflow-wrap:anywhere; }
+.catalog-filter-label small { display:block; margin-top:2px; font-size:11px; color:var(--t-muted); }
+.catalog-filter-count { color:var(--t-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.catalog-filter-empty { padding:28px 12px; text-align:center; font-size:13px; color:var(--t-muted); }
+.catalog-filter-summary { flex-basis:100%; display:flex; justify-content:space-between; align-items:center; gap:12px; color:var(--t-muted); font-size:12px; }
+.catalog-filter-reset { min-height:36px; padding:6px 0 6px 12px; color:var(--t-focus); cursor:pointer; text-decoration:underline; text-underline-offset:4px; }
+@media(max-width:600px) { .catalog-title-search { flex-basis:100%; } .catalog-filter-trigger { flex:1 1 140px; max-width:100%; min-width:0; } .catalog-filter-search input { font-size:16px; } }
+@media(prefers-reduced-motion:no-preference) { [data-effects=on] .catalog-filter-menu[data-state=open] { animation:catalog-filter-open 140ms ease-out; } [data-effects=on] .catalog-filter-chevron { transition:transform 140ms; } }
+@keyframes catalog-filter-open { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }

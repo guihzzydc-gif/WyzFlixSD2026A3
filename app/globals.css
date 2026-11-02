@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "./themes.css";
+@import "./theme-foundation.css";
+@source not "../../dist-electron";
+@source not "../../dist";
+@source not "../.audit";
+@source not "../.next-theme-test";
+@theme inline {
+  --font-sans: var(--t-font);
+  --color-white: var(--t-text);
+  --color-black: var(--t-bg);
+  --color-brand: var(--t-accent);
+  --color-brand-foreground: var(--t-on-accent);
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+}
+
+
+@layer base { * { @apply border-border; } body { @apply bg-background text-foreground antialiased; } }
+.fold-text {
+  display: inline;
+  font-size: var(--fold-text-font-size, inherit);
+  font-weight: var(--fold-text-font-weight, inherit);
+  color: var(--fold-text-color, inherit);
+}
+.fold-text-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.fold-text-visual {
+  display: inline;
+  aria-hidden: true;
+}
+.fold-text-segment {
+  display: inline-block;
+  perspective: var(--fold-perspective, 700px);
+}
+.fold-text-segment[data-fold-split='word'],
+.fold-text-segment[data-fold-split='line'] {
+  white-space: nowrap;
+}
+.fold-text-piece {
+  display: inline-block;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity;
+  box-shadow: inset 0 0 0 calc(var(--fold-crease, 0) * 9999px) rgba(0, 0, 0, calc(var(--fold-crease, 0) * 0.45));
+}
+.fold-text-line {
+  display: block;
+}
+.fold-text-whitespace {
+  white-space: pre;
+}
+

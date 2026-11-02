@@ -1,0 +1,279 @@
+{
+  "generatedAt": "2026-10-25T00:46:33.836Z",
+  "source": "Local npm advisory cache, not a fresh online npm audit",
+  "warning": "Known affected versions remain installed for isolated local testing. Upgrade and rerun an online audit before deployment.",
+  "findings": [
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-2x7j-588g-ccc2",
+      "range": "<9.1.0",
+      "title": "Nodemailer: Quadratic (O(n²)) time complexity in addressparser allows remote denial of service via a crafted address list"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "low",
+      "url": "https://github.com/advisories/GHSA-r53p-7pc4-xj5r",
+      "range": ">=7.0.0 <7.29.1",
+      "title": "undici vulnerable to downstream response splitting via retry interceptor"
+    },
+    {
+      "name": "postcss",
+      "version": "8.4.31",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-r28c-9q8g-f849",
+      "range": "<=8.5.17",
+      "title": "PostCSS: Path Traversal in Previous Source Map Auto-Loading (sourceMappingURL) leads to Arbitrary .map File Disclosure"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-3wwx-pv8p-q78v",
+      "range": ">=7.28.0 <7.29.1",
+      "title": "undici vulnerable to Denial of Service via unhandled error in WebSocket permessage-deflate decompression"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-2jfj-6hjv-fm6j",
+      "range": ">=7.0.0 <7.29.1",
+      "title": "undici vulnerable to cross-user cookie disclosure via Set-Cookie caching in shared caches"
+    },
+    {
+      "name": "postcss",
+      "version": "8.4.31",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-6g55-p6wh-862q",
+      "range": "<=8.5.11",
+      "title": "PostCSS: Arbitrary file read and information disclosure via attacker-controlled sourceMappingURL in CSS comments"
+    },
+    {
+      "name": "sharp",
+      "version": "0.34.5",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-rgj7-g3m4-5g8c",
+      "range": "<0.35.4",
+      "title": "sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545"
+    },
+    {
+      "name": "undici",
+      "version": "6.28.0",
+      "severity": "low",
+      "url": "https://github.com/advisories/GHSA-r53p-7pc4-xj5r",
+      "range": "<6.28.1",
+      "title": "undici vulnerable to downstream response splitting via retry interceptor"
+    },
+    {
+      "name": "nanoid",
+      "version": "3.3.17",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-2v37-7h3g-55p8",
+      "range": "<3.3.18",
+      "title": "nanoid: custom generators can loop indefinitely when size is zero"
+    },
+    {
+      "name": "next",
+      "version": "15.5.22",
+      "severity": "critical",
+      "url": "https://github.com/advisories/GHSA-2xp9-vwfh-vxw4",
+      "range": ">=10.0.0 <15.5.24",
+      "title": "Next.js: Unauthenticated Remote Code Execution in Image Optimization API when AVIF files are used"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "low",
+      "url": "https://github.com/advisories/GHSA-2gqq-gqf2-x968",
+      "range": ">=7.1.0 <7.29.1",
+      "title": "undici vulnerable to response truncation via oversized chunked responses in the dump interceptor"
+    },
+    {
+      "name": "next",
+      "version": "15.5.22",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-mcj8-r9mp-w47p",
+      "range": ">=15.0.0 <15.5.27",
+      "title": "Next.js has cache poisoning in SSG/ISR rendering that leads to cross-user content substitution and persistent denial of service"
+    },
+    {
+      "name": "source-map-js",
+      "version": "1.2.1",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-68fv-2mgg-jv7q",
+      "range": ">=1.0.0 <1.2.2",
+      "title": "source-map-js allows event-loop denial of service through indexed source-map section offsets"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-pmjh-fq2x-6v4x",
+      "range": ">=7.11.0 <7.29.1",
+      "title": "undici vulnerable to Denial of Service via orphaned RetryHandler response body"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "low",
+      "url": "https://github.com/advisories/GHSA-8436-99hf-9mmv",
+      "range": ">=7.0.0 <7.29.1",
+      "title": "undici vulnerable to caching and replay of unsafe HTTP method responses"
+    },
+    {
+      "name": "sharp",
+      "version": "0.34.5",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-f88m-g3jw-g9cj",
+      "range": "<0.35.0",
+      "title": "sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591"
+    },
+    {
+      "name": "undici",
+      "version": "6.28.0",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-3wwx-pv8p-q78v",
+      "range": ">=6.25.0 <6.28.1",
+      "title": "undici vulnerable to Denial of Service via unhandled error in WebSocket permessage-deflate decompression"
+    },
+    {
+      "name": "postcss",
+      "version": "8.4.31",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-qx2v-qp2m-jg93",
+      "range": "<8.5.10",
+      "title": "PostCSS has XSS via Unescaped </style> in its CSS Stringify Output"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-rx4f-c7p8-82vq",
+      "range": ">=7.0.0 <7.29.1",
+      "title": "undici vulnerable to Denial of Service via WebSocketStream unclean close"
+    },
+    {
+      "name": "sharp",
+      "version": "0.34.5",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-wq5f-xc86-pv6w",
+      "range": "<0.35.5",
+      "title": "sharp : Vulnerability in librsvg dependency CVE-2026-96889"
+    },
+    {
+      "name": "next",
+      "version": "15.5.22",
+      "severity": "critical",
+      "url": "https://github.com/advisories/GHSA-p293-qw3h-jr36",
+      "range": ">=13.4.0 <15.5.24",
+      "title": "Next.js: Unauthenticated Remote Code Execution on windows-hosted servers"
+    },
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-v53p-9fqp-m79j",
+      "range": "<=10.0.5",
+      "title": "Nodemailer: Quadratic backtracking in the addressparser free-text fallback allows remote denial of service"
+    },
+    {
+      "name": "ip",
+      "version": "2.0.1",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-2p57-rm9w-gvfp",
+      "range": "<=2.0.1",
+      "title": "ip SSRF improper categorization in isPublic"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-3xpg-4rpp-hhhm",
+      "range": ">=7.15.0 <7.29.1",
+      "title": "undici vulnerable to Denial of Service via unbounded decompression of compressed responses"
+    },
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-8m3c-c648-2xjj",
+      "range": "<=9.1.0",
+      "title": "Nodemailer: resolveContent() on a MailMessage bypasses disableFileAccess/disableUrlAccess when called with the legacy signature"
+    },
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-wmmp-3585-3rmp",
+      "range": "<9.1.0",
+      "title": "Nodemailer: IDN/Punycode domain allow-list bypass leads to email delivery to an attacker-controlled domain"
+    },
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-8vvx-rff5-p5rq",
+      "range": "<10.0.2",
+      "title": "Nodemailer: Nested structured recipient arrays bypass the parser depth limit and cause stack exhaustion DoS"
+    },
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-cc9r-2j5m-2m83",
+      "range": ">=6.9.16 <9.1.0",
+      "title": "Nodemailer: Recipient-domain validation bypass via RFC 5322 comment mis-parsing leads to email delivery to an attacker-controlled domain"
+    },
+    {
+      "name": "postcss",
+      "version": "8.4.31",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-fxqj-rqcc-2cmp",
+      "range": "<=8.5.22",
+      "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset"
+    },
+    {
+      "name": "next",
+      "version": "15.5.22",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-4jqv-mc3x-m676",
+      "range": ">=15.0.0 <15.5.27",
+      "title": "Next.js has cache poisoning of SSG and ISR pages in self-hosted applications"
+    },
+    {
+      "name": "nodemailer",
+      "version": "9.0.5",
+      "severity": "moderate",
+      "url": "https://github.com/advisories/GHSA-6vj9-mwq6-2f5v",
+      "range": ">=5.0.0 <10.0.2",
+      "title": "Nodemailer: Process-global DNS cache reuses TLS `servername` across transports, enabling cross-tenant SMTP credential disclosure"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-w293-vg96-wgc3",
+      "range": ">=7.24.1 <7.29.1",
+      "title": "undici vulnerable to TLS certificate validation bypass via dropped connect options in BalancedPool"
+    },
+    {
+      "name": "undici",
+      "version": "7.29.0",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-rfgv-xxqx-mfg5",
+      "range": ">=7.0.0 <7.29.1",
+      "title": "undici vulnerable to Denial of Service via unrequested WebSocket subprotocol"
+    },
+    {
+      "name": "undici",
+      "version": "6.28.0",
+      "severity": "high",
+      "url": "https://github.com/advisories/GHSA-rfgv-xxqx-mfg5",
+      "range": ">=6.7.0 <6.28.1",
+      "title": "undici vulnerable to Denial of Service via unrequested WebSocket subprotocol"
+    }
+  ]
+}

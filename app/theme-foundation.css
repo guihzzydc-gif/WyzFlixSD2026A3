@@ -1,0 +1,125 @@
+/* Global visual contract. Portals, legacy utilities and new components share it. */
+:root { --t-intensity:.5; }
+html { background:var(--t-bg); color:var(--t-text); accent-color:var(--t-accent); }
+body { background:var(--t-bg); color:var(--t-text); font-family:var(--t-font); isolation:isolate; }
+button,input,select,textarea { font:inherit; }
+button,a,input,select,textarea,[tabindex] { -webkit-tap-highlight-color:transparent; }
+:where(button,a,input,select,textarea,[tabindex]):focus-visible { outline:2px solid var(--t-focus); outline-offset:4px; }
+::selection { background:var(--t-accent); color:var(--t-on-accent); }
+* { scrollbar-width:thin; scrollbar-color:var(--t-border) var(--t-bg); }
+::-webkit-scrollbar { width:7px; height:7px; } ::-webkit-scrollbar-track { background:var(--t-bg); } ::-webkit-scrollbar-thumb { background:var(--t-border); border:2px solid var(--t-bg); border-radius:6px; }
+.no-scrollbar { scrollbar-width:none; }.no-scrollbar::-webkit-scrollbar { display:none; }
+.wyz-display { font-family:var(--t-display); letter-spacing:.015em; }
+.wyz-brand-text { color:var(--t-accent); }
+.wyz-glow-brand { box-shadow:0 0 24px color-mix(in srgb,var(--t-accent) 12%,transparent); }
+.wyz-page { background:var(--t-bg); }
+.wyz-navigation-rail { background:var(--t-surface); border-right:1px solid var(--t-border); box-shadow:none; }
+.wyz-auth-panel { background:var(--t-surface); border-left:1px solid var(--t-border); }
+.wyz-section-heading { border-bottom:1px solid var(--t-border); padding-bottom:1.5rem; }
+.wyz-filter-bar { background:var(--t-surface); box-shadow:var(--t-shadow); }
+.wyz-filter-bar:focus-within { border-color:var(--t-accent); }
+/* Legacy white/black utilities resolve to ink/canvas. Accent fills need their own ink. */
+:is(.bg-brand,[class~="bg-[var(--t-accent)]"],.settings-primary) { color:var(--t-on-accent); }
+:is(.bg-brand,[class~="bg-[var(--t-accent)]"],.settings-primary) :is(.text-white,.text-foreground) { color:inherit; }
+:is([class~="hover:bg-[var(--t-accent)]"]):hover { color:var(--t-on-accent); }
+:is([class~="bg-[var(--t-accent)]"]) :is(svg) { color:inherit; }
+:is([class~="bg-gradient-to-r"],[class~="bg-gradient-to-br"])[class~="from-[var(--t-accent)]"] { color:var(--t-on-accent); }
+img[src*="logowyzflixsemfundo"] { filter:none; }
+:is([data-theme=white],[data-theme=sakura],[data-theme=hello-kitty],[data-theme=adventure],[data-theme=gumball]) :is([class*="shadow-["],.shadow-2xl,.shadow-xl) { box-shadow:var(--t-shadow); }
+[data-theme] { --color-rose-300:var(--t-accent); --color-rose-400:var(--t-accent); --color-rose-500:var(--t-accent); }
+/* The picture itself stays black; surrounding playback controls retain the theme. */
+video { background:#000; }
+/* Shapes and type are global, without changing geometry or navigation. */
+:where(button:not([role=switch]):not(.rounded-full),input:not([type=range]):not([type=checkbox]),select,textarea) { border-radius:calc(var(--t-radius) * .65); }
+:where([role=dialog],[role=alertdialog],.settings-card) { border-radius:var(--t-radius); }
+body :where(h1,h2) { font-family:var(--t-font); }
+[data-theme=golden] :where(h1,h2),[data-theme=ben10] :where(h1,h2),[data-theme=kuromi] :where(h1,h2) { font-family:var(--t-display); }
+.theme-world-mark { position:fixed; width:220px; height:118px; right:0; bottom:0; pointer-events:none; z-index:0; opacity:.065; contain:strict; }
+.theme-world-mark svg { width:100%; height:100%; }
+.theme-activation { position:fixed; z-index:200; inset:0; display:grid; place-items:center; pointer-events:none; animation:theme-arrival 850ms both; }
+.theme-activation>svg { width:min(460px,78vw); height:auto; filter:drop-shadow(0 6px 24px #0003); }
+.theme-activation-ring { width:90px; aspect-ratio:1; border:2px solid var(--t-accent); border-radius:50%; box-shadow:0 0 0 14px color-mix(in srgb,var(--t-accent) 12%,transparent); }
+.theme-activation-hearts { animation-name:theme-hearts; }
+.theme-activation-stars { animation-name:theme-stars; }
+.theme-activation-clouds { animation-name:theme-clouds; }
+.theme-activation-omnitrix { animation-name:theme-omnitrix; }
+.theme-activation-bounce { animation-name:theme-bounce; }
+.theme-activation-portal { animation-name:theme-portal; }
+.theme-preview-bar { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:190; width:max-content; max-width:calc(100vw - 24px); background:var(--t-surface); color:var(--t-text); border:1px solid var(--t-border); border-radius:var(--t-radius); padding:10px 14px; display:flex; align-items:center; gap:16px; box-shadow:var(--t-shadow); font-size:12px; }
+.theme-preview-bar>button { min-height:44px; padding:8px; cursor:pointer; }
+.theme-preview-bar>.theme-button { background:var(--t-accent); color:var(--t-on-accent); border-radius:calc(var(--t-radius) * .65); padding:8px 14px; }
+[data-effects=off] .theme-world-mark { display:none; }
+[data-power=low] .theme-world-mark { display:none; }
+[data-power=low] .theme-activation { animation-name:theme-arrival; animation-duration:400ms; }
+/* Small, intentional signatures in the navigation; no continuous particle loops. */
+[data-theme=hello-kitty] .wyz-navigation-rail { border-right-style:dashed; }
+[data-theme=kuromi] .wyz-navigation-rail { border-right-color:var(--t-secondary); }
+[data-theme=adventure] .wyz-navigation-rail { border-right:2px solid var(--t-border); }
+[data-theme=ben10] .wyz-navigation-rail { border-right:2px solid var(--t-accent); }
+[data-theme=gumball] .wyz-navigation-rail { border-right:3px solid var(--t-secondary); }
+[data-theme=rick-morty] .wyz-navigation-rail { border-right-color:var(--t-accent); box-shadow:inset -3px 0 0 var(--t-raised); }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  html[data-effects=on] :where(.theme-button,.settings-primary,.settings-nav-item) { transition:transform 220ms var(--t-ease),background-color 180ms; }
+  html[data-effects=on][data-motion=hearts] :where(.theme-button,.settings-primary):hover { transform:translateY(calc(-2px * var(--t-intensity))); }
+  html[data-effects=on][data-motion=stars] :where(.theme-button,.settings-primary):hover { transform:rotate(calc(-1.5deg * var(--t-intensity))); }
+  html[data-effects=on][data-motion=clouds] .settings-nav-item:hover { transform:translateX(calc(4px * var(--t-intensity))); }
+  html[data-effects=on][data-motion=omnitrix] :where(.theme-button,.settings-primary):hover { box-shadow:0 0 0 3px var(--t-surface),0 0 0 4px var(--t-accent); }
+  html[data-effects=on][data-motion=bounce] :where(.theme-button,.settings-primary):hover { transform:scale(calc(1 + .04 * var(--t-intensity))); }
+  html[data-effects=on][data-motion=portal] :where(.theme-button,.settings-primary):hover { transform:perspective(400px) rotateX(calc(6deg * var(--t-intensity))); }
+}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-effects=on] :where(body,.wyz-navigation-rail,.settings-atmosphere,.settings-card,.theme-preview-bar) { transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease; }
+}
+@keyframes theme-arrival { 0% {opacity:0} 25% {opacity:1} 75% {opacity:1} 100% {opacity:0;visibility:hidden} }
+@keyframes theme-hearts { 0% {opacity:0;transform:translateY(calc(30px * var(--t-intensity))) scale(.94)} 35% {opacity:1;transform:none} 70% {opacity:1} 100% {opacity:0;transform:translateY(-15px);visibility:hidden} }
+@keyframes theme-stars { 0% {opacity:0;transform:rotate(calc(-8deg * var(--t-intensity))) scale(.9)} 35% {opacity:1;transform:rotate(0) scale(1)} 70% {opacity:1} 100% {opacity:0;transform:scale(1.03);visibility:hidden} }
+@keyframes theme-clouds { 0% {opacity:0;transform:translateX(calc(-60px * var(--t-intensity)))} 40% {opacity:1;transform:none} 70% {opacity:1} 100% {opacity:0;transform:translateX(15px);visibility:hidden} }
+@keyframes theme-omnitrix { 0% {opacity:0;transform:rotate(calc(-45deg * var(--t-intensity))) scale(.7)} 40% {opacity:1;transform:rotate(0) scale(1)} 65% {opacity:1} 100% {opacity:0;transform:scale(1.1);visibility:hidden} }
+@keyframes theme-bounce { 0% {opacity:0;transform:scale(.7)} 40% {opacity:1;transform:scale(calc(1 + .12 * var(--t-intensity)))} 60% {transform:scale(.98);opacity:1} 75% {transform:scale(1);opacity:1} 100% {opacity:0;visibility:hidden} }
+@keyframes theme-portal { 0% {opacity:0;transform:scale(.2) rotate(calc(-35deg * var(--t-intensity)))} 45% {opacity:1;transform:scale(1) rotate(0)} 65% {opacity:1} 100% {opacity:0;transform:scale(1.15) rotate(5deg);visibility:hidden} }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } .theme-activation {display:none} }
+html[data-effects=off] *,html[data-effects=off] *::before,html[data-effects=off] *::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+@media(max-width:767px) { .theme-preview-bar { bottom:90px; gap:8px; flex-wrap:wrap; justify-content:center; }.theme-preview-bar>span { flex-basis:100%; text-align:center; }.theme-world-mark { bottom:70px; width:140px; height:75px; } }
+/* Click ornaments never intercept input or alter the button's geometry. */
+.theme-click-accent { position:fixed; z-index:2147483000; pointer-events:none; max-width:calc(100vw - 20px); color:var(--t-accent); border-radius:calc(var(--t-radius) * .65); animation:click-signature 950ms both; }
+.theme-click-accent * { pointer-events:none; }
+.accent-outline { position:absolute; inset:0; border:1px solid currentColor; border-radius:inherit; opacity:.65; }
+.accent-spark { position:absolute; right:8px; bottom:-6px; color:var(--t-secondary); fill:var(--t-bg); }
+.gumball-ear { position:absolute; top:-17px; width:24px; height:24px; background:#80D1FA; clip-path:polygon(0 100%,15% 0,100% 100%); }
+.gumball-ear::after { content:''; position:absolute; inset:7px 6px 3px; background:#D7F3FF; clip-path:polygon(0 100%,15% 0,100% 100%); }
+.ear-left { left:10px; transform:rotate(-12deg); }.ear-right { right:10px; transform:scaleX(-1) rotate(-12deg); }
+.darwin-bubble { position:absolute; right:8px; bottom:-5px; width:12px; height:12px; border:2px solid #102B3B; border-radius:50%; background:#FFB071; }
+.kitty-bow { position:absolute; right:10px; top:-11px; display:flex; align-items:center; transform:rotate(12deg); }.kitty-bow i { width:15px; height:18px; border:2px solid #38132B; background:#F5A7CF; border-radius:5px 9px 9px 5px; }.kitty-bow i:last-child { transform:scaleX(-1); }.kitty-bow b { width:8px; height:10px; margin:0 -2px; border-radius:50%; background:#FFF1F8; z-index:1; }
+.kuromi-star { position:absolute; left:10px; top:-12px; fill:var(--t-secondary); stroke:var(--t-bg); transform:rotate(-15deg); }
+.finn-hat { position:absolute; top:-9px; left:12px; width:30px; height:13px; background:#F4F8DF; border-radius:8px 8px 3px 3px; }.finn-hat i { position:absolute; top:-7px; width:8px; height:12px; border-radius:5px; background:inherit; }.finn-hat i:first-child { left:0; }.finn-hat i:last-child { right:0; }
+.omnitrix-badge { position:absolute; right:10px; top:-14px; width:27px; height:27px; background:#091207; border:2px solid var(--t-accent); border-radius:50%; display:grid; place-items:center; }.omnitrix-badge i { width:14px; height:16px; background:var(--t-accent); clip-path:polygon(0 0,100% 0,65% 50%,100% 100%,0 100%,35% 50%); }
+.portal-orbit { position:absolute; inset:-5px; border:2px dashed var(--t-accent); border-radius:50%; transform:rotate(-4deg); }
+.accent-rick-morty .accent-outline { border-radius:50%; transform:rotate(4deg); }
+@keyframes click-signature { 0% { opacity:0; transform:translateY(4px) scale(.96); } 18% { opacity:1; transform:translateY(calc(-2px * var(--t-intensity))) scale(1); } 65% { opacity:1; transform:none; } 100% { opacity:0; transform:translateY(-3px); } }
+.theme-click-accent[data-low-power=true] { animation:theme-arrival 450ms both; }
+[data-theme=hello-kitty] :where(.settings-card,[role=dialog]) { border-style:dashed; }
+[data-theme=kuromi] :where(.settings-primary,.theme-button) { border-bottom:3px solid var(--t-secondary); }
+[data-theme=adventure] :where(.settings-primary,.theme-button) { box-shadow:0 3px 0 var(--t-border); }
+[data-theme=ben10] :where(.settings-card,[role=dialog]) { border-top:2px solid var(--t-accent); }
+[data-theme=gumball] :where(.settings-primary,.theme-button) { border:2px solid var(--t-secondary); border-radius:16px 10px 18px 8px; }
+[data-theme=rick-morty] :where(input,textarea):focus-visible { outline-offset:5px; border-color:var(--t-secondary); }
+[data-effects=off] .theme-click-accent { display:none; }
+@media(prefers-reduced-motion:reduce) { .theme-click-accent { display:none; } }
+/* Naruto: dark cloth, metal headband and a brief chakra response. */
+[data-theme=naruto] .wyz-navigation-rail { border-right:3px solid var(--t-accent); }
+[data-theme=naruto] :where(h1,h2,.studio-controls h3) { font-family:var(--t-display); }
+[data-theme=naruto] :where(.settings-card,[role=dialog],.appearance-studio) { border-block:3px solid var(--t-border); border-radius:9px; }
+[data-theme=naruto] :where(.settings-primary,.theme-button) { border-radius:5px 12px 5px 12px; box-shadow:inset 0 -3px 0 #27150730; }
+[data-theme=naruto] :where(input,textarea,select):focus-visible { outline-color:var(--t-secondary); }
+[data-theme=naruto] .interactive-copy { border-top:3px solid var(--t-accent); }
+.naruto-headband { position:absolute; left:12px; top:-12px; width:42px; height:22px; padding:1px 6px; color:#192333; background:#C2C7CD; border:2px solid #657387; border-radius:5px; transform:rotate(-8deg); }
+.naruto-headband svg { width:100%; height:100%; }
+.naruto-rasengan { position:absolute; right:8px; bottom:-8px; width:24px; height:24px; border:2px solid #8ED8F7; border-radius:50%; background:#192333; }
+.naruto-rasengan i { position:absolute; inset:3px; border:1px solid #8ED8F7; border-radius:35% 65% 45% 55%; }
+.naruto-rasengan i:last-child { inset:6px 2px; transform:rotate(65deg); }
+.theme-activation-chakra .theme-activation-ring { border-color:var(--t-secondary); border-style:double; border-width:5px; box-shadow:0 0 0 7px color-mix(in srgb,var(--t-accent) 18%,transparent); }
+@media(prefers-reduced-motion:no-preference) {
+  [data-effects=on][data-power=full] .naruto-rasengan { animation:chakra-spin 850ms ease-out both; }
+  [data-effects=on][data-power=full] .theme-activation-chakra .theme-activation-ring { animation:chakra-spin 850ms ease-out both; }
+}
+@keyframes chakra-spin { from { transform:rotate(calc(-150deg * var(--t-intensity))) scale(.7); } to { transform:rotate(0) scale(1); } }
