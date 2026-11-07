@@ -7,3 +7,4 @@ Plataforma de streaming e catálogo de entretenimento da organização Wyz.
 - TypeScript / Tailwind CSS
 - Sistema de Pagamentos Integrado (PurinCash / Pix)
 - Wyz VPS Manager Integration (Auto-deploy & Sync)
+
