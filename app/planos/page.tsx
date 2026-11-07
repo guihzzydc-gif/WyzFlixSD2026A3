@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useEffect, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { SiteHeader } from "@/components/site-header";
 import { AVAILABLE_PLANS, Plan } from "@/lib/plans";
@@ -14,66 +15,148 @@ import {
   Loader2, 
   Tv, 
   ArrowRight,
-  MessageSquare,
-  ExternalLink,
-  X
+  QrCode,
+  X,
+  AlertCircle,
+  Clock
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
-function DiscordIcon({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z" />
-    </svg>
-  );
+type Step = "idle" | "creating" | "pending" | "approved" | "error";
+
+interface PixPayment {
+  paymentId: string;
+  qrCodeBase64: string;
+  brCode: string;
 }
 
-const DISCORD_INVITE_URL = "https://discord.gg/wyz";
+const POLL_INTERVAL = 3000;
+const PIX_TTL_SECONDS = 30 * 60;
 
 function PlanosContent() {
-  const { user } = useAuth();
+  const { user, fetchUser } = useAuth();
+  const router = useRouter();
 
   const [selectedPlan, setSelectedPlan] = useState<Plan>(AVAILABLE_PLANS[1] || AVAILABLE_PLANS[0]!); // Default: 2 Telas
   const [modalOpen, setModalOpen] = useState(false);
-  const [copiedOrder, setCopiedOrder] = useState(false);
-  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [step, setStep] = useState<Step>("idle");
+  const [payMsg, setPayMsg] = useState<string>("");
+  const [pix, setPix] = useState<PixPayment | null>(null);
+  const [approvedInfo, setApprovedInfo] = useState<{ planName: string; expiresAt: string | null } | null>(null);
+  const [expiresIn, setExpiresIn] = useState(PIX_TTL_SECONDS);
+  const [copiedBr, setCopiedBr] = useState(false);
 
-  const handleOpenTicketModal = (plan: Plan) => {
+  const pollRef = useRef<number | null>(null);
+  const countRef = useRef<number | null>(null);
+
+  const stopTimers = useCallback(() => {
+    if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null; }
+    if (countRef.current) { window.clearInterval(countRef.current); countRef.current = null; }
+  }, []);
+
+  useEffect(() => () => stopTimers(), [stopTimers]);
+
+  // contagem regressiva do PIX
+  useEffect(() => {
+    if (step !== "pending") return;
+    countRef.current = window.setInterval(() => {
+      setExpiresIn((v) => (v > 0 ? v - 1 : 0));
+    }, 1000);
+    return () => {
+      if (countRef.current) { window.clearInterval(countRef.current); countRef.current = null; }
+    };
+  }, [step]);
+
+  const formatCountdown = () => {
+    const m = Math.floor(expiresIn / 60);
+    const s = expiresIn % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+
+  const handleOpenPixModal = (plan: Plan) => {
     setSelectedPlan(plan);
     setModalOpen(true);
-    setCopiedOrder(false);
-    setCopiedInvite(false);
+    setStep("idle");
+    setPayMsg("");
+    setPix(null);
+    setApprovedInfo(null);
+    setCopiedBr(false);
   };
 
-  const handleCopyOrder = () => {
-    const userIdentifier = user?.name 
-      ? `${user.name}${user.email ? ` (${user.email})` : ""}` 
-      : (user?.email || "A definir no ticket");
-
-    const orderText = [
-      `👋 Olá equipe Wyz Bots!`,
-      `Gostaria de adquirir uma assinatura no WyzFlix:`,
-      `• Plano: ${selectedPlan.name} (${selectedPlan.priceFormatted}/mês)`,
-      `• Telas Simultâneas: ${selectedPlan.screens} tela(s)`,
-      `• Qualidade: ${selectedPlan.quality}`,
-      `• Conta WyzFlix: ${userIdentifier}`,
-      ``,
-      `Poderiam me orientar com o pagamento e a ativação do meu acesso? Obrigado!`,
-    ].join("\n");
-
-    navigator.clipboard.writeText(orderText);
-    setCopiedOrder(true);
-    toast.success("Dados do pedido copiados para a área de transferência!");
-    setTimeout(() => setCopiedOrder(false), 2500);
+  const closeModal = () => {
+    stopTimers();
+    setModalOpen(false);
   };
 
-  const handleCopyInvite = () => {
-    navigator.clipboard.writeText(DISCORD_INVITE_URL);
-    setCopiedInvite(true);
-    toast.success("Link do Discord copiado!");
-    setTimeout(() => setCopiedInvite(false), 2000);
+  const startPolling = (paymentId: string) => {
+    stopTimers();
+    pollRef.current = window.setInterval(async () => {
+      try {
+        const res = await fetch(`/api/payments/status/${paymentId}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === "approved") {
+          stopTimers();
+          setApprovedInfo({ planName: data.planName || selectedPlan.name, expiresAt: data.expiresAt || null });
+          setStep("approved");
+          fetchUser(false); // recarrega hasActiveSubscription
+          toast.success("Pagamento aprovado! Sua assinatura já está ativa.");
+        } else if (data.status === "expired" || data.status === "cancelled") {
+          stopTimers();
+          setPayMsg("A cobrança PIX expirou. Gere um novo código para continuar.");
+          setStep("error");
+        }
+      } catch { /* rede instável — tenta de novo */ }
+    }, POLL_INTERVAL);
+  };
+
+  const handleSubscribe = async () => {
+    if (!selectedPlan) return;
+    if (!user) {
+      toast.error("Faça login para assinar com PIX.");
+      return;
+    }
+    if (user?.hasActiveSubscription) {
+      toast.info("Você já possui uma assinatura ativa. O novo plano substituirá o atual a partir da aprovação.");
+    }
+    setStep("creating");
+    setPayMsg("");
+    try {
+      const res = await fetch("/api/payments/create-pix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: selectedPlan.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.paymentId) {
+        if (res.status === 401) {
+          throw new Error("Sessão expirada. Faça login novamente para assinar.");
+        }
+        throw new Error(data?.error || "Não foi possível gerar o PIX.");
+      }
+      setPix({
+        paymentId: data.paymentId,
+        qrCodeBase64: data.qrCodeBase64 || "",
+        brCode: data.qrCode || "",
+      });
+      setExpiresIn(PIX_TTL_SECONDS);
+      setCopiedBr(false);
+      setStep("pending");
+      startPolling(data.paymentId);
+    } catch (e: any) {
+      setPayMsg(e?.message || "Erro ao gerar PIX. Tente novamente.");
+      setStep("error");
+    }
+  };
+
+  const handleCopyBr = () => {
+    if (!pix) return;
+    navigator.clipboard.writeText(pix.brCode);
+    setCopiedBr(true);
+    toast.success("Código PIX copiado!");
+    setTimeout(() => setCopiedBr(false), 2500);
   };
 
   return (
@@ -102,13 +185,13 @@ function PlanosContent() {
           </h1>
 
           <p className="text-xs sm:text-sm md:text-base text-neutral-400 font-medium leading-relaxed max-w-2xl mx-auto">
-            Desbloqueie acesso instantâneo a milhares de filmes, séries, animes e lançamentos em alta resolução. Ativação oficial via Ticket na Wyz Bots.
+            Desbloqueie acesso instantâneo a milhares de filmes, séries, animes e lançamentos em alta resolução. Pagamento direto com <span className="text-white font-bold">PIX</span> e ativação automática.
           </p>
 
           {user?.hasActiveSubscription && (
             <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
               <CheckCircle2 size={16} />
-              <span>Você já possui um plano ativo ({user.subscription?.planName}). Você pode renovar ou alterar seu plano abrindo um ticket.</span>
+              <span>Você já possui um plano ativo ({user.subscription?.planName}). Você pode renovar ou alterar seu plano pagando com PIX.</span>
             </div>
           )}
         </div>
@@ -182,7 +265,7 @@ function PlanosContent() {
                 {/* Action Button */}
                 <div className="pt-4 space-y-2">
                   <button
-                    onClick={() => handleOpenTicketModal(plan)}
+                    onClick={() => handleOpenPixModal(plan)}
                     className={cn(
                       "w-full h-12 rounded-2xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-[0.98]",
                       isPopular
@@ -190,13 +273,13 @@ function PlanosContent() {
                         : "bg-white text-black hover:bg-neutral-200 shadow-white/5"
                     )}
                   >
-                    <MessageSquare size={16} />
-                    <span>Adquirir via Ticket</span>
+                    <QrCode size={16} />
+                    <span>{user ? "Assinar com PIX" : "Entrar e assinar com PIX"}</span>
                     <ArrowRight size={14} className="opacity-70" />
                   </button>
                   <p className="text-[10px] text-center text-neutral-400 font-medium flex items-center justify-center gap-1.5">
                     <ShieldCheck size={12} className="text-emerald-400" />
-                    <span>Atendimento oficial Wyz Bots</span>
+                    <span>{user ? "PIX instantâneo • ativação automática" : "Login necessário para gerar o PIX"}</span>
                   </p>
                 </div>
               </motion.div>
@@ -211,18 +294,18 @@ function PlanosContent() {
               <Zap size={22} />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white">Ativação Rápida</h4>
-              <p className="text-xs text-neutral-400">Liberação assistida pela equipe Wyz Bots logo após o ticket.</p>
+              <h4 className="text-sm font-bold text-white">Ativação Instantânea</h4>
+              <p className="text-xs text-neutral-400">Assim que o PIX é confirmado, sua conta é liberada automaticamente.</p>
             </div>
           </div>
 
           <div className="flex items-center gap-4">
             <div className="size-12 rounded-2xl bg-[var(--t-accent)]/15 border border-[var(--t-accent)]/30 flex items-center justify-center text-[var(--t-accent)] shrink-0">
-              <MessageSquare size={22} />
+              <QrCode size={22} />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white">Atendimento Oficial</h4>
-              <p className="text-xs text-neutral-400">Suporte humanizado direto pelo Discord (discord.gg/wyz).</p>
+              <h4 className="text-sm font-bold text-white">PIX Direto e Seguro</h4>
+              <p className="text-xs text-neutral-400">QR Code na tela, copia e cola, sem intermediários.</p>
             </div>
           </div>
 
@@ -245,12 +328,12 @@ function PlanosContent() {
 
           {[
             {
-              q: "Como funciona a compra e ativação via Ticket?",
-              a: "Ao clicar em 'Adquirir via Ticket', você é encaminhado para o Discord oficial da Wyz Bots (discord.gg/wyz). Lá você abre um ticket de atendimento para solicitar seu plano e nossa equipe fornece o método de pagamento e realiza a ativação imediata do seu acesso."
+              q: "Como funciona a compra com PIX?",
+              a: "Clique em 'Assinar com PIX' no plano escolhido, faça login (se ainda não estiver), gere o QR Code e pague pelo app do seu banco. A aprovação é automática: assim que o pagamento cai, sua assinatura é ativada na hora — sem ticket, sem espera."
             },
             {
-              q: "Quais formas de pagamento são aceitas no Ticket?",
-              a: "Você pode pagar via PIX ou Cartão diretamente pelo atendimento no Discord com total segurança e confirmação em tempo real com nossa equipe."
+              q: "Quais formas de pagamento são aceitas?",
+              a: "Atualmente aceitamos apenas PIX, com confirmação em tempo real. O QR Code vale por 30 minutos a partir da geração."
             },
             {
               q: "Quantas telas posso assistir simultaneamente?",
@@ -258,7 +341,11 @@ function PlanosContent() {
             },
             {
               q: "O acesso expira automaticamente?",
-              a: "Sim, os planos duram 30 dias a partir da data de ativação. Você pode renovar facilmente abrindo um novo ticket na Wyz Bots sem fidelidade."
+              a: "Sim, os planos duram 30 dias a partir da data de ativação. Você pode renovar facilmente aqui mesmo na página de planos, pagando um novo PIX — sem fidelidade."
+            },
+            {
+              q: "Preciso de ajuda com o pagamento. O que faço?",
+              a: "Entre no Discord oficial da Wyz Bots (discord.gg/wyz) e abra um ticket de suporte informando seu e-mail cadastrado. Nossa equipe verifica o pagamento e resolve rapidamente."
             }
           ].map((item, idx) => (
             <div key={idx} className="p-5 rounded-2xl bg-neutral-950/70 border border-white/10">
@@ -269,6 +356,7 @@ function PlanosContent() {
         </div>
       </main>
 
+      {/* ══════════════ MODAL: Checkout PIX ══════════════ */}
       <AnimatePresence>
         {modalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-xl overflow-y-auto">
@@ -291,16 +379,19 @@ function PlanosContent() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="text-base sm:text-lg font-black text-white">{selectedPlan.name}</h3>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--t-accent)]/20 text-[var(--t-accent)] border border-[var(--t-accent)]/30 uppercase">
-                        Via Ticket
-                      </span>
                     </div>
-                    <p className="text-xs text-neutral-400">Atendimento oficial no Discord da Wyz Bots</p>
+                    <p className="text-xs text-neutral-400">
+                      {step === "pending"
+                        ? "Escaneie ou copie o código para pagar"
+                        : step === "approved"
+                          ? "Assinatura ativada com sucesso"
+                          : "Pagamento direto com PIX — ativação automática"}
+                    </p>
                   </div>
                 </div>
 
                 <button
-                  onClick={() => setModalOpen(false)}
+                  onClick={closeModal}
                   className="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-neutral-400 hover:text-white transition-all cursor-pointer"
                   title="Fechar"
                 >
@@ -308,152 +399,273 @@ function PlanosContent() {
                 </button>
               </div>
 
-              {/* Plan Summary Card */}
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 mb-4">
-                <div className="flex items-baseline justify-between gap-2 border-b border-white/10 pb-3 mb-3">
+              {/* ── STEP: idle (resumo + confirmar) ── */}
+              {step === "idle" && (
+                <>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 mb-4">
+                    <div className="flex items-baseline justify-between gap-2 border-b border-white/10 pb-3 mb-3">
+                      <div>
+                        <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 block">
+                          Assinatura Selecionada
+                        </span>
+                        <span className="text-base font-bold text-white">
+                          {selectedPlan.screens} {selectedPlan.screens > 1 ? "telas simultâneas" : "tela individual"} • {selectedPlan.quality}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                          {selectedPlan.priceFormatted}
+                        </span>
+                        <span className="text-[10px] text-neutral-400 block font-semibold">/ mês</span>
+                      </div>
+                    </div>
+
+                    <ul className="space-y-1.5 text-xs text-neutral-300">
+                      {selectedPlan.features.slice(0, 3).map((feat, idx) => (
+                        <li key={idx} className="flex items-center gap-2">
+                          <CheckCircle2 size={13} className="text-[var(--t-accent)] shrink-0" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {/* Account identifier row */}
+                    <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
+                      <span className="text-neutral-400 font-medium">Conta associada:</span>
+                      <span className="font-bold text-white truncate max-w-[210px]">
+                        {user ? (user.name || user.email) : "Não conectado"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Login prompt */}
+                  {!user && (
+                    <div className="mb-4 p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex items-start gap-3">
+                      <AlertCircle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-xs text-amber-200 font-semibold mb-2">
+                          Você precisa estar logado para gerar o PIX da sua conta.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => { closeModal(); router.push("/auth"); }}
+                          className="px-4 h-9 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black uppercase tracking-wider transition-all cursor-pointer active:scale-[0.98]"
+                        >
+                          Entrar / Criar conta
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Confirm Button */}
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={handleSubscribe}
+                      className="w-full h-12 rounded-2xl font-bold text-xs sm:text-sm uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-black transition-all shadow-[0_0_25px_rgba(16,185,129,0.4)] hover:shadow-[0_0_35px_rgba(16,185,129,0.6)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                    >
+                      <QrCode size={18} />
+                      <span>Gerar PIX — {selectedPlan.priceFormatted}</span>
+                    </button>
+                    <p className="text-[10px] text-center text-neutral-500 font-medium flex items-center justify-center gap-1.5">
+                      <ShieldCheck size={12} className="text-emerald-400" />
+                      Pagamento seguro • aprovação automática
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {/* ── STEP: creating ── */}
+              {step === "creating" && (
+                <div className="flex flex-col items-center justify-center py-16 gap-4">
+                  <Loader2 size={40} className="animate-spin text-[var(--t-accent)]" />
+                  <p className="text-sm text-neutral-400 font-medium">
+                    Gerando seu PIX de {selectedPlan.priceFormatted}...
+                  </p>
+                </div>
+              )}
+
+              {/* ── STEP: pending (QRCode Pix) ── */}
+              {step === "pending" && pix && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="space-y-4"
+                >
+                  {/* QR Code */}
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="relative p-[3px] rounded-[22px] bg-gradient-to-br from-[var(--t-accent)]/60 via-[var(--t-accent)]/20 to-transparent">
+                      <div className="rounded-[19px] bg-white p-3">
+                        {pix.qrCodeBase64 ? (
+                          <img
+                            src={
+                              pix.qrCodeBase64.startsWith("data:image")
+                                ? pix.qrCodeBase64
+                                : `data:image/png;base64,${pix.qrCodeBase64}`
+                            }
+                            alt="QR Code PIX"
+                            className="w-44 h-44 object-contain"
+                          />
+                        ) : (
+                          <div className="w-44 h-44 flex items-center justify-center">
+                            <QrCode size={120} className="text-neutral-300" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <span className="flex items-center gap-1.5 text-[11px] font-mono text-neutral-400">
+                      <Clock size={14} className="text-[var(--t-accent)]" />
+                      Expira em {formatCountdown()} •{" "}
+                      <span className="flex items-center gap-1 text-emerald-400">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        aguardando pagamento
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* Copia e Cola */}
                   <div>
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400 block">
-                      Assinatura Selecionada
+                    <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2 mb-2">
+                      <QrCode size={16} className="text-emerald-400" />
+                      PIX Copia e Cola
                     </span>
-                    <span className="text-base font-bold text-white">
-                      {selectedPlan.screens} {selectedPlan.screens > 1 ? "telas simultâneas" : "tela individual"} • {selectedPlan.quality}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                      {selectedPlan.priceFormatted}
-                    </span>
-                    <span className="text-[10px] text-neutral-400 block font-semibold">/ mês</span>
-                  </div>
-                </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyBr}
+                      className="w-full h-11 px-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-neutral-100 text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all group cursor-pointer"
+                    >
+                      {copiedBr ? (
+                        <>
+                          <Check size={16} className="text-emerald-400" />
+                          <span className="text-emerald-400 font-bold">
+                            PIX copiado! Pague no app do seu banco
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="truncate max-w-[260px]">
+                            {pix.brCode.slice(0, 32) || "Código PIX"}••••
+                          </span>
+                          <Copy size={16} className="text-emerald-400 shrink-0 group-hover:scale-110 transition-transform" />
+                        </>
+                      )}
+                    </button>
 
-                <ul className="space-y-1.5 text-xs text-neutral-300">
-                  {selectedPlan.features.slice(0, 3).map((feat, idx) => (
-                    <li key={idx} className="flex items-center gap-2">
-                      <CheckCircle2 size={13} className="text-[var(--t-accent)] shrink-0" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Account identifier row */}
-                <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-                  <span className="text-neutral-400 font-medium">Conta associada:</span>
-                  <span className="font-bold text-white truncate max-w-[210px]">
-                    {user ? (user.name || user.email) : "Não conectado (informar no ticket)"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Step by Step Discord Box */}
-              <div className="rounded-2xl border border-[var(--t-accent)]/30 bg-[var(--t-accent)]/10 p-4 sm:p-5 space-y-3 mb-5">
-                <div className="flex items-center gap-2.5 text-[var(--t-accent)]">
-                  <MessageSquare size={18} className="shrink-0" />
-                  <h4 className="text-xs sm:text-sm font-bold tracking-tight text-white uppercase">
-                    Como adquirir na Wyz Bots:
-                  </h4>
-                </div>
-
-                <div className="space-y-2.5 text-xs text-neutral-300 leading-relaxed">
-                  <div className="flex items-start gap-2.5">
-                    <span className="flex items-center justify-center size-5 rounded-full bg-[var(--t-accent)]/25 text-[var(--t-accent)] font-mono font-bold text-[11px] shrink-0 mt-0.5">
-                      1
-                    </span>
-                    <p>
-                      Entre no servidor oficial da Wyz Bots no Discord através do link{" "}
-                      <strong className="text-white font-mono">discord.gg/wyz</strong>.
-                    </p>
+                    <ol className="mt-3 space-y-1.5 px-1 text-[11px] text-neutral-400">
+                      <li>1. Abra o app do seu banco e toque em <strong className="text-neutral-200">PIX</strong>.</li>
+                      <li>2. Escolha <strong className="text-neutral-200">PIX Copia e Cola</strong> e cole o código (ou escaneie o QR).</li>
+                      <li>3. Confirme <strong className="text-neutral-200">{selectedPlan.priceFormatted}</strong>. A liberação é automática.</li>
+                    </ol>
                   </div>
 
-                  <div className="flex items-start gap-2.5">
-                    <span className="flex items-center justify-center size-5 rounded-full bg-[var(--t-accent)]/25 text-[var(--t-accent)] font-mono font-bold text-[11px] shrink-0 mt-0.5">
-                      2
-                    </span>
-                    <p>
-                      Acesse a categoria de atendimento e abra um ticket de{" "}
-                      <strong className="text-white">Compra / WyzFlix</strong>.
-                    </p>
+                  {/* Actions */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={closeModal}
+                      className="h-10 px-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      <X size={14} />
+                      Fechar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyBr}
+                      className="h-10 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    >
+                      {copiedBr ? (
+                        <>
+                          <Check size={14} />
+                          <span className="font-bold">Copiado!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} />
+                          Copiar código PIX
+                        </>
+                      )}
+                    </button>
                   </div>
+                </motion.div>
+              )}
 
-                  <div className="flex items-start gap-2.5">
-                    <span className="flex items-center justify-center size-5 rounded-full bg-[var(--t-accent)]/25 text-[var(--t-accent)] font-mono font-bold text-[11px] shrink-0 mt-0.5">
-                      3
-                    </span>
-                    <p>
-                      Envie os dados do pedido. Nossa equipe prestará suporte humanizado, fornecerá a forma de pagamento (PIX ou Cartão) e ativará sua conta na hora!
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="space-y-2.5">
-                {/* Primary Discord Ticket Button */}
-                <a
-                  href={DISCORD_INVITE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full block"
+              {/* ── STEP: approved ── */}
+              {step === "approved" && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="space-y-4 py-2"
                 >
-                  <button
-                    type="button"
-                    className="w-full h-12 rounded-2xl font-bold text-xs sm:text-sm uppercase tracking-wider bg-[var(--t-accent)] hover:bg-[var(--t-accent)] text-white transition-all shadow-[0_0_25px_color-mix(in_srgb,_var(--t-accent)_40%,_transparent)] hover:shadow-[0_0_35px_color-mix(in_srgb,_var(--t-accent)_60%,_transparent)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
-                  >
-                    <DiscordIcon className="size-5" />
-                    <span>Abrir Ticket na Wyz Bots</span>
-                    <ExternalLink size={15} className="opacity-80" />
-                  </button>
-                </a>
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: "spring", damping: 12, stiffness: 200 }}
+                    >
+                      <CheckCircle2 size={64} className="text-emerald-400" />
+                    </motion.div>
 
-                {/* Secondary Actions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCopyOrder}
-                    className="h-10 px-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                  >
-                    {copiedOrder ? (
-                      <>
-                        <Check size={14} className="text-emerald-400" />
-                        <span className="text-emerald-400 font-bold">Pedido Copiado!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={14} />
-                        <span>Copiar Dados do Pedido</span>
-                      </>
-                    )}
-                  </button>
+                    <h3 className="text-xl font-black text-white">
+                      Pagamento Aprovado!
+                    </h3>
+                    <p className="text-xs text-neutral-400 max-w-[300px] leading-relaxed">
+                      Sua assinatura <strong className="text-neutral-200">
+                        {approvedInfo?.planName || selectedPlan.name}
+                      </strong>{" "}
+                      está ativa e liberada agora mesmo.
+                      {approvedInfo?.expiresAt && (
+                        <> Válida até <strong className="text-neutral-200">
+                          {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(approvedInfo.expiresAt))}
+                        </strong>.</>
+                      )}
+                    </p>
+
+                    <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+                      <CheckCircle2 size={14} />
+                      {user?.hasActiveSubscription ? "Assinatura ativa nesta conta" : "Sincronizando status da conta..."}
+                    </div>
+                  </div>
 
                   <button
                     type="button"
-                    onClick={handleCopyInvite}
-                    className="h-10 px-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all font-mono cursor-pointer"
+                    onClick={closeModal}
+                    className="w-full h-12 rounded-2xl font-bold text-xs sm:text-sm uppercase tracking-wider bg-white text-black hover:bg-neutral-200 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                   >
-                    {copiedInvite ? (
-                      <>
-                        <Check size={14} className="text-emerald-400" />
-                        <span className="text-emerald-400 font-bold">Convite Copiado!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={14} />
-                        <span>discord.gg/wyz</span>
-                      </>
-                    )}
+                    Começar a assistir
+                    <ArrowRight size={15} />
                   </button>
+                </motion.div>
+              )}
+
+              {/* ── STEP: error ── */}
+              {step === "error" && (
+                <div className="flex flex-col items-center gap-4 py-10 text-center">
+                  <AlertCircle size={48} className="text-amber-400" />
+                  <h3 className="text-base font-black text-white">
+                    Algo deu errado
+                  </h3>
+                  <p className="text-xs text-neutral-400 max-w-[280px] leading-relaxed">
+                    {payMsg}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 w-full sm:max-w-[380px]">
+                    <button
+                      type="button"
+                      onClick={() => { setPayMsg(""); setStep("idle"); }}
+                      className="h-10 px-3 rounded-xl bg-[var(--t-accent)] hover:bg-[var(--t-accent)] text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer active:scale-[0.98]"
+                    >
+                      Tentar novamente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeModal}
+                      className="h-10 px-3 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white text-xs font-semibold transition-all cursor-pointer"
+                    >
+                      Fechar
+                    </button>
+                  </div>
                 </div>
-              </div>
-
-              {/* Close Footer */}
-              <div className="pt-4 border-t border-white/10 mt-4 flex justify-end">
-                <button
-                  onClick={() => setModalOpen(false)}
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-neutral-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
-                >
-                  Fechar
-                </button>
-              </div>
+              )}
             </motion.div>
           </div>
         )}

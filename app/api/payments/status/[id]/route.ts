@@ -1,9 +1,8 @@
 import { applyApprovedPayment } from "@/lib/payments";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { ObjectId } from "mongodb";
 import { getPlanById } from "@/lib/plans";
+import { PURINCASH_ID_PATTERN, getCharge, isConfigured, parseMetadata } from "@/lib/purincash";
 
 export async function GET(
   request: Request,
@@ -11,8 +10,8 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    if (!id || !/^\d+$/.test(id)) {
-      return NextResponse.json({ error: "ID de pagamento ausente" }, { status: 400 });
+    if (!id || !PURINCASH_ID_PATTERN.test(id)) {
+      return NextResponse.json({ error: "ID de pagamento inválido" }, { status: 400 });
     }
 
     const session = await getSession();
@@ -20,34 +19,33 @@ export async function GET(
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
     }
 
-    const accessToken = process.env["MERCADO_PAGO_ACCESS_TOKEN"];
-    if (!accessToken) {
-      return NextResponse.json({ error: "Configuração do Mercado Pago ausente" }, { status: 500 });
+    if (!isConfigured()) {
+      return NextResponse.json({ error: "Pagamento temporariamente indisponível" }, { status: 500 });
     }
 
-    // Consulta status direto no Mercado Pago
-    const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-    });
-
-    if (!mpRes.ok) {
+    // Consulta status direto no PurinCash (servidor-a-servidor autenticado)
+    let charge;
+    try {
+      charge = await getCharge(id);
+    } catch (err: any) {
+      console.error("[Payment Status] Falha ao consultar PurinCash:", err);
       return NextResponse.json({ status: "pending" });
     }
 
-    const mpData = await mpRes.json();
+    if (!charge) {
+      return NextResponse.json({ status: "pending" });
+    }
 
-    const metadata = mpData.metadata || {};
+    // IDOR: checamos sempre a propriedade real do pagamento
+    const metadata = parseMetadata(charge);
     const targetUserId = metadata.user_id;
     if (!targetUserId || String(targetUserId) !== String(session.id)) {
       console.warn(`[Payment Status] IDOR attempt: user ${session.id} tried to access payment belonging to ${targetUserId || "unknown"}`);
       return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
     }
 
-    const status = mpData.status;
-
-    if (status === "approved") {
-      const { planName, expiresAt } = await applyApprovedPayment(mpData, String(session.id));
+    if (charge.status === "paid") {
+      const { planName, expiresAt } = await applyApprovedPayment(charge, String(session.id));
 
       return NextResponse.json({
         success: true,
@@ -59,8 +57,7 @@ export async function GET(
     }
 
     return NextResponse.json({
-      status: status || "pending",
-      statusDetail: mpData.status_detail,
+      status: charge.status || "pending",
       hasActiveSubscription: false,
     });
   } catch (error: any) {

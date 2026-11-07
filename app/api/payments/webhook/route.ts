@@ -1,85 +1,79 @@
-import { applyApprovedPayment } from "@/lib/payments";
+import { applyApprovedPayment, ensurePaymentIndexes } from "@/lib/payments";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { ObjectId } from "mongodb";
-import { getPlanById } from "@/lib/plans";
-import crypto from "crypto";
+import { PURINCASH_ID_PATTERN, getCharge, getWebhookSecret, verifySignature } from "@/lib/purincash";
 
-function verifyMercadoPagoSignature(request: Request): boolean {
-  const xSignature = request.headers.get("x-signature");
-  const xRequestId = request.headers.get("x-request-id");
-
-  const webhookSecret = process.env["MERCADO_PAGO_WEBHOOK_SECRET"];
-  if (!webhookSecret) {
-    console.warn("[Webhook] Missing signing secret; notification rejected.");
-    return false;
-  }
-
-  if (!xSignature || !xRequestId) return false;
-
-  const parts: Record<string, string> = {};
-  for (const part of xSignature.split(",")) {
-    const [k, v] = part.trim().split("=");
-    if (k && v) parts[k] = v;
-  }
-
-  if (!parts["ts"] || !parts["v1"]) return false;
-
-  const url = new URL(request.url);
-  const queryId = url.searchParams.get("data.id") || url.searchParams.get("id") || "";
-  const manifest = `id:${queryId};request-id:${xRequestId};ts:${parts["ts"]};`;
-
-  const expectedSignature = crypto
-    .createHmac("sha256", webhookSecret)
-    .update(manifest)
-    .digest("hex");
-
-  try {
-    return crypto.timingSafeEqual(
-      Buffer.from(parts["v1"], "hex"),
-      Buffer.from(expectedSignature, "hex")
-    );
-  } catch {
-    return false;
-  }
-}
+// Eventos suportados: charge.paid (produção) e payment.paid (sandbox emite payment.paid mesmo para psc_)
+const PAID_EVENT_PATTERN = /^(payment\.paid|charge\.paid)$/i;
 
 export async function POST(request: Request) {
   try {
-    if (!verifyMercadoPagoSignature(request)) {
-      console.warn("[Webhook] Assinatura inválida — requisição rejeitada");
+    const rawBody = await request.text();
+
+    // Sem secret configurado → rejeita; a confirmação segue funcionando via polling
+    if (!getWebhookSecret()) {
+      console.warn("[Webhook] PURINCASH_WEBHOOK_SECRET ausente — notificação rejeitada (polling cobre a confirmação).");
+      return NextResponse.json({
+        error: "Webhook não configurado. A confirmação segue funcionando via polling.",
+      }, { status: 503 });
+    }
+
+    if (!verifySignature(rawBody, request.headers.get("x-webhook-signature"))) {
+      console.warn("[Webhook] Assinatura HMAC inválida — requisição rejeitada");
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const rawBody = await request.text();
-    const url = new URL(request.url);
-    const body = rawBody ? JSON.parse(rawBody) : {};
+    let body: any = {};
+    try {
+      body = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      return NextResponse.json({ error: "Payload inválido" }, { status: 400 });
+    }
 
-    const type = url.searchParams.get("type") || url.searchParams.get("topic") || body.type || body.action;
-    const paymentId = url.searchParams.get("data.id") || url.searchParams.get("id");
-    if (!paymentId || !/^\d+$/.test(paymentId) || (body.data?.id && String(body.data.id) !== paymentId)) {
+    const type = body.type || body.event || "";
+    if (!PAID_EVENT_PATTERN.test(type)) {
+      return NextResponse.json({ received: true, handled: false });
+    }
+
+    const data = body.data || body.charge || body.payment || {};
+    const paymentId = String(data.paymentId || data.id || "");
+    if (!paymentId || !PURINCASH_ID_PATTERN.test(paymentId)) {
       return NextResponse.json({ error: "Invalid payment ID" }, { status: 400 });
     }
 
-    if (type === "payment" && paymentId) {
-      const accessToken = process.env["MERCADO_PAGO_ACCESS_TOKEN"];
-      if (accessToken) {
-        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
+    await ensurePaymentIndexes();
+    const db = await getDb();
 
-        if (mpRes.ok) {
-          const mpData = await mpRes.json();
-          if (mpData.status === "approved") {
-            await applyApprovedPayment(mpData);
-          }
+    // Deduplicação por X-Webhook-Id (ex.: "charge.paid:<psc_...>")
+    const webhookId = request.headers.get("x-webhook-id");
+    if (webhookId) {
+      try {
+        await db.collection("webhook_events").insertOne({
+          webhookId: webhookId.slice(0, 200),
+          type,
+          paymentId,
+          createdAt: new Date(),
+        });
+      } catch (err: any) {
+        if (err?.code === 11000) {
+          console.info(`[Webhook] Evento duplicado ignorado: ${webhookId}`);
+          return NextResponse.json({ received: true, duplicate: true });
         }
+        throw err;
       }
     }
 
-    return NextResponse.json({ received: true });
+    // Reconfirmar por GET autenticado antes de liberar o produto
+    const charge = await getCharge(paymentId);
+    if (!charge || charge.status !== "paid") {
+      return NextResponse.json({ received: true, handled: false });
+    }
+
+    await applyApprovedPayment(charge);
+
+    return NextResponse.json({ received: true, handled: true });
   } catch (err) {
-    console.error("[Mercado Pago Webhook error]:", err);
+    console.error("[PurinCash Webhook error]:", err);
     return NextResponse.json({ error: "Payment processing failed" }, { status: 500 });
   }
 }

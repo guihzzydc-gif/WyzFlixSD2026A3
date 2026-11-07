@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { ObjectId } from "mongodb";
 import { getPlanById } from "@/lib/plans";
-import crypto from "crypto";
+import { createCharge, decodeQrImage, getCallbackUrl, isConfigured, safeMetadata } from "@/lib/purincash";
 
 export async function POST(request: Request) {
   try {
@@ -22,9 +22,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Plano inválido ou inexistente" }, { status: 400 });
     }
 
-    const accessToken = process.env["MERCADO_PAGO_ACCESS_TOKEN"];
-    if (!accessToken) {
-      return NextResponse.json({ error: "Configuração do Mercado Pago ausente" }, { status: 500 });
+    if (!isConfigured()) {
+      return NextResponse.json({ error: "Pagamento temporariamente indisponível" }, { status: 500 });
     }
 
     const db = await getDb();
@@ -33,62 +32,60 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
     }
 
-    const idempotencyKey = crypto.randomUUID();
     const payerEmail = userDoc["email"] || session.email;
     const payerName = userDoc["name"] || session.name || "Cliente WyzFlix";
 
-    // Criação do pagamento PIX direto via API do Mercado Pago
-    const mpPayload = {
-      transaction_amount: Number(plan.price.toFixed(2)),
-      description: `WyzFlix - ${plan.name}`,
-      payment_method_id: "pix",
-      payer: {
-        email: payerEmail,
-        first_name: payerName.split(" ")[0] || "Cliente",
-        last_name: payerName.split(" ").slice(1).join(" ") || "WyzFlix",
-      },
-      metadata: {
-        user_id: session.id,
-        plan_id: plan.id,
-        plan_name: plan.name,
-        duration_days: plan.durationDays,
-        screens: plan.screens,
-      },
-    };
-
-    const mpResponse = await fetch("https://api.mercadopago.com/v1/payments", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        "X-Idempotency-Key": idempotencyKey,
-      },
-      body: JSON.stringify(mpPayload),
-    });
-
-    const mpData = await mpResponse.json();
-
-    if (!mpResponse.ok || !mpData.id) {
-      console.error("[Mercado Pago PIX Error]", mpData);
+    // Criação da cobrança PIX no PurinCash — dinheiro em centavos inteiros
+    const valueCents = Math.round(plan.price * 100);
+    let charge;
+    try {
+      charge = await createCharge({
+        valueCents,
+        description: `WyzFlix - ${plan.name}`,
+        customer: {
+          email: payerEmail,
+          name: payerName,
+        },
+        // 30 minutos para pagar
+        expiresIn: 1800,
+        callbackUrl: getCallbackUrl() || undefined,
+        // metadata é string JSON ≤ 2KB devolvida intacta
+        metadata: safeMetadata({
+          user_id: session.id,
+          plan_id: plan.id,
+          plan_name: plan.name,
+          duration_days: plan.durationDays,
+          screens: plan.screens,
+        }),
+      });
+    } catch (err: any) {
+      console.error("[PurinCash PIX Error]", err);
       return NextResponse.json(
-        { error: mpData.message || "Erro ao gerar PIX no Mercado Pago" },
+        { error: "Não foi possível gerar o PIX agora. Tente novamente em instantes." },
         { status: 400 }
       );
     }
 
-    const qrCode = mpData.point_of_interaction?.transaction_data?.qr_code;
-    const qrCodeBase64 = mpData.point_of_interaction?.transaction_data?.qr_code_base64;
-    const ticketUrl = mpData.point_of_interaction?.transaction_data?.ticket_url;
+    if (!charge || !charge.paymentId) {
+      console.error("[PurinCash PIX Error] Resposta sem paymentId", charge);
+      return NextResponse.json({ error: "Não foi possível gerar o PIX agora. Tente novamente em instantes." }, { status: 400 });
+    }
+
+    const qrCode = charge.pix?.brCode || "";
+    const qrBuffer = decodeQrImage(charge.pix?.qrCodeImage);
+    const qrCodeBase64 = qrBuffer ? qrBuffer.toString("base64") : "";
+    const ticketUrl = charge.pix?.ticketUrl || null;
 
     // Salvar registro de pagamento pendente no MongoDB
     await db.collection("payments").insertOne({
-      paymentId: String(mpData.id),
+      paymentId: String(charge.paymentId),
       userId: new ObjectId(session.id),
       userEmail: payerEmail,
       planId: plan.id,
       planName: plan.name,
       amount: plan.price,
-      status: mpData.status || "pending",
+      amountCents: valueCents,
+      status: charge.status || "pending",
       paymentMethod: "pix",
       qrCode,
       createdAt: new Date(),
@@ -97,8 +94,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      paymentId: mpData.id,
-      status: mpData.status,
+      paymentId: String(charge.paymentId),
+      status: charge.status,
       qrCode,
       qrCodeBase64,
       ticketUrl,

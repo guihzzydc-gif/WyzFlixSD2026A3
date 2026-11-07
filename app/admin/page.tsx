@@ -27,7 +27,8 @@ import {
   Check, 
   X,
   ChevronRight,
-  ExternalLink
+  ExternalLink,
+  Wallet
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "@/components/ui/sonner";
@@ -71,12 +72,45 @@ interface StatsData {
   estimatedRevenue: number;
 }
 
+interface FinanceCharge {
+  id: string;
+  description: string | null;
+  status: string;
+  amountCents: number;
+  createdAt: string | null;
+}
+
+interface FinanceWallet {
+  balanceCents?: number;
+  balance?: number;
+  availableCents?: number;
+  [key: string]: unknown;
+}
+
+interface AdminFinance {
+  wallet: FinanceWallet | null;
+  recentCharges: FinanceCharge[];
+}
+
+function formatBrl(cents: unknown): string {
+  const value = Number(cents);
+  if (!Number.isFinite(value)) return "—";
+  return `R$ ${(value / 100).toFixed(2).replace(".", ",")}`;
+}
+
+function chargeStatusColor(status: string): string {
+  if (status === "paid") return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
+  if (status === "pending") return "bg-amber-500/20 text-amber-400 border-amber-500/30";
+  return "bg-rose-500/20 text-rose-400 border-rose-500/30";
+}
+
 export default function AdminPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [stats, setStats] = useState<StatsData | null>(null);
+  const [finance, setFinance] = useState<AdminFinance | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [planFilter, setPlanFilter] = useState<string>("all");
@@ -170,6 +204,24 @@ export default function AdminPage() {
     }, 350);
     return () => clearTimeout(timer);
   }, [searchQuery, loadData, user]);
+
+  // Carteira PurinCash (financeiro exclusivo de devs)
+  const loadFinance = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/finance");
+      if (res.ok) {
+        setFinance(await res.json());
+      }
+    } catch {
+      // silencioso — a carteira é informativa
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user?.isDev || user?.role === "admin") {
+      loadFinance();
+    }
+  }, [user, loadFinance]);
 
   // Create User
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -382,7 +434,7 @@ export default function AdminPage() {
 
           <div className="flex items-center gap-3 flex-wrap">
             <button
-              onClick={() => loadData(true)}
+              onClick={() => { loadData(true); loadFinance(); }}
               className="h-11 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
             >
               <RefreshCw size={14} className={cn(loading && "animate-spin")} />
@@ -440,6 +492,63 @@ export default function AdminPage() {
             <p className="text-2xl font-black text-white">
               R$ {stats?.estimatedRevenue ? stats.estimatedRevenue.toFixed(2) : "0,00"}
             </p>
+          </div>
+        </div>
+
+        {/* Carteira PurinCash (financeiro do gateway — apenas dev) */}
+        <div className="mb-8">
+          <div className="flex items-center gap-2.5 mb-4">
+            <Wallet size={18} className="text-[var(--t-accent)]" />
+            <h2 className="text-sm font-black uppercase tracking-widest text-white">Carteira</h2>
+            <span className="text-[10px] font-black uppercase tracking-wider text-neutral-400 px-2 py-0.5 rounded-full bg-white/5 border border-white/10">Somente PIX</span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="p-5 rounded-2xl bg-neutral-950/70 border border-white/10 backdrop-blur-xl">
+              <div className="flex items-center justify-between text-[var(--t-accent)] mb-2">
+                <span className="text-[10px] font-black uppercase tracking-widest">Saldo Disponível</span>
+                <DollarSign size={16} />
+              </div>
+              <p className="text-2xl font-black text-white">
+                {finance?.wallet ? formatBrl(
+                  finance.wallet.balanceCents ?? finance.wallet.balance ?? finance.wallet.availableCents
+                ) : "—"}
+              </p>
+            </div>
+
+            <div className="lg:col-span-2 p-5 rounded-2xl bg-neutral-950/70 border border-white/10 backdrop-blur-xl">
+              <div className="flex items-center justify-between text-emerald-400 mb-3">
+                <span className="text-[10px] font-black uppercase tracking-widest">Últimos Recebimentos (PIX)</span>
+                <CheckCircle2 size={16} />
+              </div>
+              {finance && finance.recentCharges.length > 0 ? (
+                <ul className="divide-y divide-white/[0.06]">
+                  {finance.recentCharges.map((c, idx) => (
+                    <li key={c.id || idx} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="text-white font-semibold truncate">{c.description || c.id || "#"}</p>
+                        <p className="text-neutral-500 text-[10px]">
+                          {c.createdAt ? new Date(c.createdAt).toLocaleString("pt-BR") : "—"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                          chargeStatusColor(c.status)
+                        )}>
+                          {c.status}
+                        </span>
+                        <span className="text-white font-black whitespace-nowrap">{formatBrl(c.amountCents)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-neutral-500 text-xs font-medium py-6 text-center">
+                  {finance ? "Nenhuma cobrança recente." : "Carregando carteira..."}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

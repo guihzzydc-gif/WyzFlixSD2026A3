@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { getClientPromise, getDb } from "@/lib/db";
 import { getPlanById } from "@/lib/plans";
+import { PURINCASH_ID_PATTERN, parseMetadata } from "@/lib/purincash";
 
 let ready: Promise<unknown> | undefined;
 export async function ensurePaymentIndexes() {
@@ -8,23 +9,29 @@ export async function ensurePaymentIndexes() {
   ready ??= Promise.all([
     db.collection("payments").createIndex({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: "string" } } }),
     db.collection("invoices").createIndex({ paymentId: 1 }, { unique: true }),
+    // Deduplicação de webhooks do PurinCash (X-Webhook-Id)
+    db.collection("webhook_events").createIndex({ webhookId: 1 }, { unique: true }),
   ]).catch(error => { ready = undefined; throw error; });
   await ready;
 }
 
 // The provider response must come from a server-to-server authenticated lookup.
+// Formato PurinCash: { paymentId: "psc_...", status: "paid", amountCents, paidAt, metadata: string JSON }
 export async function applyApprovedPayment(payment: any, expectedUserId?: string) {
-  const userId = payment.metadata?.user_id;
-  const plan = getPlanById(payment.metadata?.plan_id);
-  const paymentId = String(payment.id || "");
-  const paidAt = new Date(payment.date_approved);
-  const amount = Number(payment.transaction_amount);
-  if (payment.status !== "approved" || typeof userId !== "string" || !ObjectId.isValid(userId) ||
-      (expectedUserId && expectedUserId !== userId) || !/^\d+$/.test(paymentId) || !plan ||
-      payment.currency_id !== "BRL" || !Number.isFinite(amount) ||
-      Math.round(amount * 100) !== Math.round(plan.price * 100) || !Number.isFinite(paidAt.getTime())) {
+  const metadata = parseMetadata(payment);
+  const userId = metadata.user_id;
+  const planId = metadata.plan_id;
+  const plan = typeof planId === "string" ? getPlanById(planId) : undefined;
+  const paymentId = String(payment.paymentId || payment.id || "");
+  const paidAt = new Date(payment.paidAt || payment.updatedAt || payment.createdAt);
+  const amountCents = Number(payment.amountCents);
+  if (payment.status !== "paid" || typeof userId !== "string" || !ObjectId.isValid(userId) ||
+      (expectedUserId && expectedUserId !== userId) || !PURINCASH_ID_PATTERN.test(paymentId) || !plan ||
+      !Number.isFinite(amountCents) ||
+      amountCents !== Math.round(plan.price * 100) || !Number.isFinite(paidAt.getTime())) {
     throw new Error("INVALID_PAYMENT");
   }
+  const amount = amountCents / 100;
   await ensurePaymentIndexes();
   const db = await getDb();
   const client = await getClientPromise();
@@ -49,7 +56,7 @@ export async function applyApprovedPayment(payment: any, expectedUserId?: string
       } } }, { session });
       await db.collection("invoices").updateOne({ paymentId }, { $setOnInsert: {
         userId: new ObjectId(userId), paymentId, planId: plan.id, planName: plan.name,
-        amount, status: "paid", paymentMethod: payment.payment_method_id || "pix", paidAt, createdAt: new Date(),
+        amount, status: "paid", paymentMethod: "pix", paidAt, createdAt: new Date(),
       } }, { upsert: true, session });
       await db.collection("payments").updateOne({ paymentId }, { $set: {
         userId: new ObjectId(userId), planId: plan.id, status: "approved", paidAt,
