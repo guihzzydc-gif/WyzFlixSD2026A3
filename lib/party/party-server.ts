@@ -201,7 +201,8 @@ export function initWatchPartyServer(port = Number(process.env["WATCH_PARTY_PORT
     }
   });
 
-  server.listen(port, process.env["WATCH_PARTY_HOST"] || "0.0.0.0", () => {
+  const bindHost = process.env["WATCH_PARTY_HOST"] || "127.0.0.1";
+  server.listen(port, bindHost, () => {
     console.log(`[WyzFlix] Watch Party WebSocket Server running on port ${port}`);
   });
 
