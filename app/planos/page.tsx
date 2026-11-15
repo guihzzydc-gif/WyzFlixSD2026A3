@@ -266,8 +266,10 @@ function PlanosContent() {
 
                 {/* Action Button */}
                 <div className="pt-4 space-y-2">
-                  <button
-                    onClick={() => handleOpenPixModal(plan)}
+                  <a
+                    href="https://discord.gg/wyz"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className={cn(
                       "w-full h-12 rounded-2xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-[0.98]",
                       isPopular
@@ -275,13 +277,13 @@ function PlanosContent() {
                         : "bg-white text-black hover:bg-neutral-200 shadow-white/5"
                     )}
                   >
-                    <QrCode size={16} />
-                    <span>{user ? "Assinar com PIX" : "Entrar e assinar com PIX"}</span>
-                    <ArrowRight size={14} className="opacity-70" />
-                  </button>
+                    <MessageSquare size={16} />
+                    <span>Adquirir no Discord</span>
+                    <ExternalLink size={14} className="opacity-70" />
+                  </a>
                   <p className="text-[10px] text-center text-neutral-400 font-medium flex items-center justify-center gap-1.5">
                     <ShieldCheck size={12} className="text-emerald-400" />
-                    <span>{user ? "PIX instantâneo • ativação automática" : "Login necessário para gerar o PIX"}</span>
+                    <span>discord.gg/wyz • Atendimento e liberação direta</span>
                   </p>
                 </div>
               </motion.div>
@@ -461,17 +463,19 @@ function PlanosContent() {
 
                   {/* Confirm Button */}
                   <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={handleSubscribe}
+                    <a
+                      href="https://discord.gg/wyz"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="w-full h-12 rounded-2xl font-bold text-xs sm:text-sm uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-black transition-all shadow-[0_0_25px_rgba(16,185,129,0.4)] hover:shadow-[0_0_35px_rgba(16,185,129,0.6)] flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                     >
-                      <QrCode size={18} />
-                      <span>Gerar PIX — {selectedPlan.priceFormatted}</span>
-                    </button>
+                      <MessageSquare size={18} />
+                      <span>Adquirir no Discord ({selectedPlan.priceFormatted})</span>
+                      <ExternalLink size={16} />
+                    </a>
                     <p className="text-[10px] text-center text-neutral-500 font-medium flex items-center justify-center gap-1.5">
                       <ShieldCheck size={12} className="text-emerald-400" />
-                      Pagamento seguro • aprovação automática
+                      Atendimento via ticket • discord.gg/wyz
                     </p>
                   </div>
                 </>
