@@ -15,6 +15,8 @@ import {
   Loader2, 
   Tv, 
   ArrowRight,
+  MessageSquare,
+  ExternalLink,
   QrCode,
   X,
   AlertCircle,
@@ -185,7 +187,7 @@ function PlanosContent() {
           </h1>
 
           <p className="text-xs sm:text-sm md:text-base text-neutral-400 font-medium leading-relaxed max-w-2xl mx-auto">
-            Desbloqueie acesso instantâneo a milhares de filmes, séries, animes e lançamentos em alta resolução. Pagamento direto com <span className="text-white font-bold">PIX</span> e ativação automática.
+            Desbloqueie acesso instantâneo a milhares de filmes, séries, animes e lançamentos em alta resolução. Ativação via <span className="text-white font-bold">Discord Oficial</span>.
           </p>
 
           {user?.hasActiveSubscription && (
