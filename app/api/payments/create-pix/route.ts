@@ -1,63 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { ObjectId } from "mongodb";
-import { getPlanById } from "@/lib/plans";
-import { createCharge, decodeQrImage, getCallbackUrl, isConfigured, safeMetadata } from "@/lib/purincash";
 
-export async function POST(request: Request) {
-  try {
-    const session = await getSession();
-    if (!session || !session.id || !ObjectId.isValid(session.id)) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-    }
-
-    const { planId } = await request.json();
-    if (!planId) {
-      return NextResponse.json({ error: "Plano não especificado" }, { status: 400 });
-    }
-
-    const plan = getPlanById(planId);
-    if (!plan) {
-      return NextResponse.json({ error: "Plano inválido ou inexistente" }, { status: 400 });
-    }
-
-    if (!isConfigured()) {
-      return NextResponse.json({ error: "Pagamento temporariamente indisponível" }, { status: 500 });
-    }
-
-    const db = await getDb();
-    const userDoc = await db.collection("users").findOne({ _id: new ObjectId(session.id) });
-    if (!userDoc) {
-      return NextResponse.json({ error: "Usuário não encontrado" }, { status: 404 });
-    }
-
-    const payerEmail = userDoc["email"] || session.email;
-    const payerName = userDoc["name"] || session.name || "Cliente WyzFlix";
-
-    // Criação da cobrança PIX no PurinCash — dinheiro em centavos inteiros
-    const valueCents = Math.round(plan.price * 100);
-    let charge;
-    try {
-      charge = await createCharge({
-        valueCents,
-        description: `WyzFlix - ${plan.name}`,
-        customer: {
-          email: payerEmail,
-          name: payerName,
-        },
-        // 30 minutos para pagar
-        expiresIn: 1800,
-        callbackUrl: getCallbackUrl() || undefined,
-        // metadata é string JSON ≤ 2KB devolvida intacta
-        metadata: safeMetadata({
-          user_id: session.id,
-          plan_id: plan.id,
-          plan_name: plan.name,
-          duration_days: plan.durationDays,
-          screens: plan.screens,
-        }),
-      });
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: "Pagamentos automatizados via PIX estão desativados. Para adquirir planos do WyzFlix, acesse nosso Discord oficial: https://discord.gg/wyz",
+      discordInvite: "https://discord.gg/wyz",
+    },
+    { status: 403 }
+  );
+}
     } catch (err: any) {
       console.error("[PurinCash PIX Error]", err);
       return NextResponse.json(
