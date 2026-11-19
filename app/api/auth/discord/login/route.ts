@@ -25,7 +25,6 @@ export async function GET(request: Request) {
       "guilds",
       "rpc.activities.write",
       "rpc",
-      "rpc.voice.write",
     ].join(" ");
     const redirectUri = `${origin}/api/auth/discord/callback`;
 
