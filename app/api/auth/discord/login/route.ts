@@ -17,12 +17,18 @@ export async function GET(request: Request) {
     if (!profileId) return NextResponse.redirect(new URL("/profiles", origin));
 
     const clientId = process.env["DISCORD_CLIENT_ID"] || process.env["NEXT_PUBLIC_DISCORD_CLIENT_ID"] || "1510901395346292736";
-    // Escopos oficiais públicos e compatíveis com o Discord:
-    // - identify: Acessar seu nome de usuário, avatar e ID
-    // - email: Acessar seu endereço de e-mail
-    // - guilds: Listar servidores
-    // - guilds.join: Entrar no servidor oficial
-    const scopes = ["identify", "email", "guilds", "guilds.join"].join(" ");
+    // Escopos completos para Rich Presence (RPC), atividades, servidores e perfil
+    const scopes = [
+      "identify",
+      "email",
+      "guilds.join",
+      "guilds",
+      "rpc.activities.write",
+      "rpc",
+      "rpc.voice.write",
+      "rpc.video.write",
+      "messages.read",
+    ].join(" ");
     const redirectUri = `${origin}/api/auth/discord/callback`;
 
     const state = crypto.randomBytes(24).toString("hex");
