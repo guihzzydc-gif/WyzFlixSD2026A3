@@ -82,8 +82,11 @@ export function setDiscordRpcPreferences(
       window.electronAPI.setDiscordRpcEnabled(updated.enabled);
     }
 
-    if (!updated.enabled && window.electronAPI?.clearDiscordActivity) {
-      window.electronAPI.clearDiscordActivity();
+    if (!updated.enabled) {
+      if (window.electronAPI?.clearDiscordActivity) {
+        window.electronAPI.clearDiscordActivity();
+      }
+      clearWatchingPresence();
     }
 
     window.dispatchEvent(
