@@ -2389,14 +2389,59 @@ export default function SettingsPage() {
                           </div>
                         </div>
 
-                        {/* Extension Controls Callout */}
-                        <div className="p-4 rounded-xl bg-white/[0.015] border border-white/5 flex items-center gap-3 text-xs text-neutral-400">
-                          <div className="size-7 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[var(--t-accent)] shrink-0 font-bold text-xs">
-                            ⚙️
+                        {/* Discord Activity Status Controls (Toggles) */}
+                        <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-4 shadow-sm">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="space-y-0.5">
+                              <h4 className="text-sm font-bold text-white">
+                                Exibir status de atividade no Discord
+                              </h4>
+                              <p className="text-xs text-neutral-400">
+                                Mostra no seu perfil o que você está assistindo no WyzFlix.
+                              </p>
+                            </div>
+                            <Switch
+                              checked={rpcPrefs.enabled}
+                              onCheckedChange={handleToggleRpcEnabled}
+                              aria-label="Ativar status de atividade no Discord"
+                            />
                           </div>
-                          <span className="leading-relaxed">
-                            <strong>Controles do Rich Presence:</strong> As opções de ativar/desativar, ocultar barra de tempo e botão de link direto ficam disponíveis no menu da extensão instalada.
-                          </span>
+
+                          {rpcPrefs.enabled && (
+                            <div className="pt-3 border-t border-white/5 space-y-3">
+                              <div className="flex items-center justify-between gap-4">
+                                <div className="space-y-0.5">
+                                  <span className="text-xs font-semibold text-neutral-200">
+                                    Tempo decorrido e duração
+                                  </span>
+                                  <p className="text-[11px] text-neutral-400">
+                                    Exibe o tempo atual e a barra de progresso da reprodução.
+                                  </p>
+                                </div>
+                                <Switch
+                                  checked={rpcPrefs.showTime}
+                                  onCheckedChange={handleToggleRpcShowTime}
+                                  aria-label="Exibir tempo decorrido"
+                                />
+                              </div>
+
+                              <div className="flex items-center justify-between gap-4">
+                                <div className="space-y-0.5">
+                                  <span className="text-xs font-semibold text-neutral-200">
+                                    Botão de acesso rápido
+                                  </span>
+                                  <p className="text-[11px] text-neutral-400">
+                                    Adiciona o botão para assistir diretamente no WyzFlix.
+                                  </p>
+                                </div>
+                                <Switch
+                                  checked={rpcPrefs.showButtons}
+                                  onCheckedChange={handleToggleRpcShowButtons}
+                                  aria-label="Exibir botão de acesso rápido"
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -2407,7 +2452,7 @@ export default function SettingsPage() {
                           {/* Discord Header inside card */}
                           <div className="flex items-center justify-between pb-2.5 border-b border-white/5">
                             <span className="text-[10px] font-extrabold uppercase tracking-widest text-neutral-400 flex items-center gap-1.5">
-                              <span className="size-2 rounded-full bg-emerald-500" />
+                              <span className={cn("size-2 rounded-full", rpcPrefs.enabled ? "bg-emerald-500" : "bg-neutral-500")} />
                               Prévia no seu Perfil Discord
                             </span>
                             <span className="text-[9px] font-bold text-neutral-500 uppercase tracking-wider">
@@ -2426,7 +2471,7 @@ export default function SettingsPage() {
                                 alt="User Avatar"
                                 className="size-9 rounded-full object-cover border border-white/10"
                               />
-                              <span className="absolute bottom-0 right-0 size-2.5 rounded-full bg-emerald-500 border-2 border-[var(--t-raised)]" />
+                              <span className={cn("absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-[var(--t-raised)]", rpcPrefs.enabled ? "bg-emerald-500" : "bg-neutral-500")} />
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-white truncate">
@@ -2441,63 +2486,74 @@ export default function SettingsPage() {
                           </div>
 
                           {/* Rich Presence Activity Box */}
-                          <div className="rounded-xl bg-[var(--t-raised)] p-3.5 border border-white/5 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-black uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
-                                <span className="inline-flex items-center gap-0.5 text-[var(--t-accent)]">
-                                  <span className="size-1 rounded-full bg-[var(--t-accent)] animate-bounce" />
-                                  <span className="size-1 rounded-full bg-[var(--t-accent)] animate-bounce [animation-delay:0.15s]" />
-                                  <span className="size-1 rounded-full bg-[var(--t-accent)] animate-bounce [animation-delay:0.3s]" />
+                          {!rpcPrefs.enabled ? (
+                            <div className="rounded-xl bg-white/[0.02] p-6 border border-dashed border-white/10 text-center space-y-1.5">
+                              <p className="text-xs font-semibold text-neutral-300">
+                                Status de atividade desativado
+                              </p>
+                              <p className="text-[11px] text-neutral-500">
+                                Ative a opção ao lado para exibir no seu perfil do Discord.
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="rounded-xl bg-[var(--t-raised)] p-3.5 border border-white/5 space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-0.5 text-[var(--t-accent)]">
+                                    <span className="size-1 rounded-full bg-[var(--t-accent)] animate-bounce" />
+                                    <span className="size-1 rounded-full bg-[var(--t-accent)] animate-bounce [animation-delay:0.15s]" />
+                                    <span className="size-1 rounded-full bg-[var(--t-accent)] animate-bounce [animation-delay:0.3s]" />
+                                  </span>
+                                  ASSISTINDO WYZFLIX
                                 </span>
-                                ASSISTINDO WYZFLIX
-                              </span>
-                            </div>
-
-                            <div className="flex items-start gap-3">
-                              {/* Poster Thumbnail */}
-                              <div className="relative size-14 rounded-lg overflow-hidden bg-neutral-900 shrink-0 border border-white/10 shadow-md">
-                                <img
-                                  src="https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg"
-                                  alt="Interestelar"
-                                  className="w-full h-full object-cover"
-                                />
-                                <div className="absolute bottom-0.5 right-0.5 size-4 rounded-full bg-black/90 border border-white/20 flex items-center justify-center">
-                                  <Play className="size-2 text-white fill-white" />
-                                </div>
                               </div>
 
-                              {/* Details & Live state */}
-                              <div className="min-w-0 flex-1 space-y-0.5">
-                                <p className="text-xs font-bold text-white truncate">
-                                  Interestelar (2014)
-                                </p>
-                                <p className="text-[11px] text-neutral-300 font-medium truncate">
-                                  Assistindo Filme • Ficção Científica
-                                </p>
-                                {rpcPrefs.showTime && (
-                                  <div className="space-y-1 pt-1">
-                                    <div className="flex items-center justify-between text-[9.5px] text-neutral-400 font-mono">
-                                      <span>01:02:00</span>
-                                      <span>02:49:00</span>
-                                    </div>
-                                    <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
-                                      <div className="h-full bg-[var(--t-accent)] rounded-full w-[37%]" />
-                                    </div>
+                              <div className="flex items-start gap-3">
+                                {/* Poster Thumbnail */}
+                                <div className="relative size-14 rounded-lg overflow-hidden bg-neutral-900 shrink-0 border border-white/10 shadow-md">
+                                  <img
+                                    src="https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg"
+                                    alt="Interestelar"
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <div className="absolute bottom-0.5 right-0.5 size-4 rounded-full bg-black/90 border border-white/20 flex items-center justify-center">
+                                    <Play className="size-2 text-white fill-white" />
                                   </div>
-                                )}
-                              </div>
-                            </div>
+                                </div>
 
-                            {/* Action button preview */}
-                            {rpcPrefs.showButtons && (
-                              <div className="pt-1">
-                                <div className="w-full py-1.5 px-3 rounded-lg bg-[var(--t-raised)] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-default transition-colors">
-                                  <span>Assistir no WyzFlix</span>
-                                  <ExternalLink className="size-3 text-neutral-400" />
+                                {/* Details & Live state */}
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <p className="text-xs font-bold text-white truncate">
+                                    Interestelar (2014)
+                                  </p>
+                                  <p className="text-[11px] text-neutral-300 font-medium truncate">
+                                    Assistindo Filme • Ficção Científica
+                                  </p>
+                                  {rpcPrefs.showTime && (
+                                    <div className="space-y-1 pt-1">
+                                      <div className="flex items-center justify-between text-[9.5px] text-neutral-400 font-mono">
+                                        <span>01:02:00</span>
+                                        <span>02:49:00</span>
+                                      </div>
+                                      <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+                                        <div className="h-full bg-[var(--t-accent)] rounded-full w-[37%]" />
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
-                            )}
-                          </div>
+
+                              {/* Action button preview */}
+                              {rpcPrefs.showButtons && (
+                                <div className="pt-1">
+                                  <div className="w-full py-1.5 px-3 rounded-lg bg-[var(--t-raised)] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-default transition-colors">
+                                    <span>Assistir no WyzFlix</span>
+                                    <ExternalLink className="size-3 text-neutral-400" />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
