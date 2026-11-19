@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     if (!profileId) return NextResponse.redirect(new URL("/profiles", origin));
 
     const clientId = process.env["DISCORD_CLIENT_ID"] || process.env["NEXT_PUBLIC_DISCORD_CLIENT_ID"] || "1510901395346292736";
-    // Escopos completos para Rich Presence (RPC), atividades, servidores e perfil
+    // Escopos exatos solicitados para Discord RPC, voz, servidores e perfil
     const scopes = [
       "identify",
       "email",
@@ -26,8 +26,6 @@ export async function GET(request: Request) {
       "rpc.activities.write",
       "rpc",
       "rpc.voice.write",
-      "rpc.video.write",
-      "messages.read",
     ].join(" ");
     const redirectUri = `${origin}/api/auth/discord/callback`;
 
