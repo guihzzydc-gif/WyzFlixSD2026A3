@@ -17,15 +17,10 @@ export async function GET(request: Request) {
     if (!profileId) return NextResponse.redirect(new URL("/profiles", origin));
 
     const clientId = process.env["DISCORD_CLIENT_ID"] || process.env["NEXT_PUBLIC_DISCORD_CLIENT_ID"] || "1510901395346292736";
-    // Escopos exatos solicitados para Discord RPC, voz, servidores e perfil
-    const scopes = [
-      "identify",
-      "email",
-      "guilds.join",
-      "guilds",
-      "rpc.activities.write",
-      "rpc",
-    ].join(" ");
+    // Escopos oficiais públicos suportados pelo Discord OAuth2 para aplicações web.
+    // Escopos de prefixo 'rpc.*' são restritos a parceiros com aprovação (whitelist) do Discord
+    // e geram o erro 'invalid_scope' no fluxo de autorização web.
+    const scopes = ["identify", "email", "guilds", "guilds.join"].join(" ");
     const redirectUri = `${origin}/api/auth/discord/callback`;
 
     const state = crypto.randomBytes(24).toString("hex");
