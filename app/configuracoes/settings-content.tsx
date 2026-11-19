@@ -182,7 +182,20 @@ export default function SettingsPage() {
 
 
   useEffect(() => {
-    setRpcPrefs(getDiscordRpcPreferences());
+    const prefs = getDiscordRpcPreferences();
+    const discordInfo = (activeProfile?.discord || user?.discord) as any;
+    if (discordInfo) {
+      if (typeof discordInfo.activityStatusEnabled === "boolean") {
+        prefs.enabled = discordInfo.activityStatusEnabled;
+      }
+      if (typeof discordInfo.showTime === "boolean") {
+        prefs.showTime = discordInfo.showTime;
+      }
+      if (typeof discordInfo.showButtons === "boolean") {
+        prefs.showButtons = discordInfo.showButtons;
+      }
+    }
+    setRpcPrefs(prefs);
 
     if (
       typeof window !== "undefined" &&
@@ -204,7 +217,54 @@ export default function SettingsPage() {
       };
     }
     return undefined;
-  }, []);
+  }, [activeProfile?.discord, user?.discord]);
+
+  const handleToggleRpcEnabled = async (checked: boolean) => {
+    const updated = setDiscordRpcPreferences({ enabled: checked });
+    setRpcPrefs({ ...updated });
+    if (!checked) {
+      clearWatchingPresence();
+    }
+    try {
+      await fetch("/api/discord/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: checked }),
+      });
+      if (fetchUser) await fetchUser(false);
+    } catch {}
+    toast.success(
+      checked
+        ? "Status de atividade ativado"
+        : "Status de atividade desativado"
+    );
+  };
+
+  const handleToggleRpcShowTime = async (checked: boolean) => {
+    const updated = setDiscordRpcPreferences({ showTime: checked });
+    setRpcPrefs({ ...updated });
+    try {
+      await fetch("/api/discord/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ showTime: checked }),
+      });
+      if (fetchUser) await fetchUser(false);
+    } catch {}
+  };
+
+  const handleToggleRpcShowButtons = async (checked: boolean) => {
+    const updated = setDiscordRpcPreferences({ showButtons: checked });
+    setRpcPrefs({ ...updated });
+    try {
+      await fetch("/api/discord/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ showButtons: checked }),
+      });
+      if (fetchUser) await fetchUser(false);
+    } catch {}
+  };
 
   const handleSelectGuild = async (guild: any) => {
     setSelectedGuild(guild);
