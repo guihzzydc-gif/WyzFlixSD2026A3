@@ -52,10 +52,12 @@ import { AppearanceSettings } from "@/components/themes/appearance-settings";
 import { toast } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import { ExtensionInstallModal } from "@/components/extension-install-modal";
+import { Switch } from "@/components/ui/switch";
 import {
   getDiscordRpcPreferences,
   setDiscordRpcPreferences,
   setWatchingPresence,
+  clearWatchingPresence,
   type DiscordRpcPreferences,
   type DiscordRpcStatus,
 } from "@/lib/discord-rpc-client";
