@@ -120,6 +120,9 @@ export async function GET(request: Request) {
     }
 
     const db = await getDb();
+    const existingUser = await db.collection("users").findOne({ _id: new ObjectId(session.id) });
+    const existingDiscord = existingUser?.["discord"] || {};
+
     const avatarUrl = discordUser.avatar
       ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
       : "https://cdn.discordapp.com/embed/avatars/0.png";
@@ -133,6 +136,12 @@ export async function GET(request: Request) {
       guilds: userGuilds,
       accessToken,
       refreshToken: tokenData.refresh_token || null,
+      scope: tokenData.scope || null,
+      tokenType: tokenData.token_type || "Bearer",
+      expiresIn: tokenData.expires_in || 604800,
+      activityStatusEnabled: existingDiscord.activityStatusEnabled !== undefined ? existingDiscord.activityStatusEnabled : true,
+      showTime: existingDiscord.showTime !== undefined ? existingDiscord.showTime : true,
+      showButtons: existingDiscord.showButtons !== undefined ? existingDiscord.showButtons : true,
       connectedAt: new Date().toISOString(),
     };
 
