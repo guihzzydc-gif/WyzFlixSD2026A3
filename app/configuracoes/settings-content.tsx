@@ -2299,7 +2299,7 @@ export default function SettingsPage() {
                         <div
                           className={cn(
                             "px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-2 transition-all shadow-sm",
-                            rpcStatus.connected
+                            Boolean((activeProfile?.discord || user?.discord)?.id) || rpcStatus.connected
                               ? "bg-emerald-950/30 border-emerald-500/30 text-emerald-400"
                               : isDesktopApp
                                 ? "bg-amber-950/30 border-amber-500/30 text-amber-300"
@@ -2309,7 +2309,7 @@ export default function SettingsPage() {
                           <span
                             className={cn(
                               "size-2 rounded-full",
-                              rpcStatus.connected
+                              Boolean((activeProfile?.discord || user?.discord)?.id) || rpcStatus.connected
                                 ? "bg-emerald-400 animate-pulse"
                                 : isDesktopApp
                                   ? "bg-amber-400"
@@ -2317,8 +2317,8 @@ export default function SettingsPage() {
                             )}
                           />
                           <span>
-                            {rpcStatus.connected
-                              ? `Discord Conectado (@${rpcStatus.user?.username || (activeProfile?.discord || user?.discord)?.username || "Discord"})`
+                            {Boolean((activeProfile?.discord || user?.discord)?.id) || rpcStatus.connected
+                              ? `Discord Conectado (@${(activeProfile?.discord || user?.discord)?.username || rpcStatus.user?.username || "Discord"})`
                               : isDesktopApp
                                 ? "Aguardando Discord Desktop..."
                                 : "Disponível no App Desktop WyzFlix"}
