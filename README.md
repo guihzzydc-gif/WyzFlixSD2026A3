@@ -1,4 +1,5 @@
-# WyzFlix — Projeto A3 (Versão Express REST)
+# Wyzosia os arquivos no caso
+asoFlix — Projeto A3 (Versão Express REST)
 
 Cópia acadêmica do **WyzFlix** adaptada para o **Projeto A3**, com **Backend REST em Express (`server/`)**, autenticação externa (**Discord OAuth2**), sessões com **JWT (`jose` HS256)**, persistência em **SGBD externo na nuvem (MongoDB + Supabase)** e rotas **CRUD** completas.
 
@@ -136,7 +137,98 @@ O **JWT (JSON Web Token)** funciona como um **crachá digital assinado** pelo se
 
 ---
 
-## 9. Como Executar e Testar
+## 9. Mapa do Código — Onde Fica Cada Caso
+
+Se o professor perguntar **"onde está isso no código?"**, use este guia rápido:
+
+| Caso / Funcionalidade | Arquivo no Repositório | O que tem lá dentro |
+| :--- | :--- | :--- |
+| **Subir o servidor Express** | `server/index.ts` | Lê `EXPRESS_PORT`/`PORT` e chama `app.listen(...)` |
+| **Configurar Express e Rotas** | `server/app.ts` | `createExpressApp()`, `cors`, `express.json()`, `cookieParser()`, `/api/health` |
+| **Criar, validar e revogar Token JWT** | `server/middleware/auth.ts` | `issueSessionJwt`, `requireAuth`, `requireAdmin`, `revokeSessionJwt` |
+| **Chave secreta do JWT** | `lib/jwt-key.ts` | `jwtKey` (exige `JWT_SECRET` com mínimo 32 caracteres) |
+| **Conexão com MongoDB** | `lib/db.ts` | `getClientPromise()` e `getDb()` (pool de 10 conexões via `MONGODB_URI`) |
+| **Conexão com Supabase** | `integrations/supabase/client.ts` | `supabase` (`createClient` com variáveis `NEXT_PUBLIC_SUPABASE_*`) |
+| **Cadastro, Verificação, Login e Discord** | `server/routes/auth.ts` | `/signup`, `/confirm-email`, `/login`, `/logout`, `/me`, `/discord/*` |
+| **CRUD de Perfis** | `server/routes/profiles.ts` | `GET`, `POST`, `PATCH`, `DELETE` na coleção `users` (`profiles`) |
+| **CRUD de Progresso de Vídeo** | `server/routes/progress.ts` e `lib/playback-progress.mongo.ts` | `GET`, `POST`, `DELETE` na coleção `watch_progress` (`saveWatchProgressMongo`) |
+| **Dispositivos Conectados** | `server/routes/devices.ts` e `lib/devices.ts` | `listUserDevices` e `revokeDevice` na coleção `devices` |
+| **CRUD Admin de Usuários** | `server/routes/admin.ts` | `GET /users`, `PATCH /users/:id`, `DELETE /users/:id` com `requireAdmin` |
+| **Preços dos Planos** | `lib/plans.ts` e `server/routes/catalog.ts` | `AVAILABLE_PLANS` e rota `GET /api/plans` |
+| **Catálogo e Cache (15 min)** | `lib/catalog.ts`, `lib/kingplus.ts`, `lib/cache.ts` | `loadCatalog()`, integração KingPlus e `getOrFetchWithLock()` |
+| **Telas de Preenchimento (Frontend)** | `app/auth/page.tsx`, `app/profiles/page.tsx`, `app/admin/page.tsx`, `components/settings-content.tsx` | Formulários que disparam `fetch("/api/...")` |
+| **Testes da API Express** | `tests/express-api.test.mjs` | Testes automatizados de `/api/health`, `/api/plans`, `401`, `400` e OAuth2 |
+
+---
+
+## 10. Como Executar e Testar
+
+Toda requisição que chega ao backend Express passa por camadas de verificação antes de ler ou alterar qualquer dado no banco:
+
+1. **Validação dos dados enviados (`zod` + `ObjectId`):**
+   - As rotas validam o JSON e os parâmetros (`signupSchema`, `loginSchema`, `createProfileSchema`, `saveSchema`, `updateUserSchema` e `ObjectId.isValid(id)`).
+   - Se faltar campo obrigatório, vier tipo errado ou ID inválido, a requisição é barrada na hora com **`400 Bad Request`** sem tocar no banco.
+2. **Verificação de autenticidade do token (`requireAuth` em `server/middleware/auth.ts`):**
+   - Lê o JWT do cookie `wyz_session` (`httpOnly`) ou do cabeçalho `Authorization: Bearer <token>`. Sem token, responde **`401 Não autorizado`**.
+   - Valida a assinatura **HS256** com `jwtVerify` (`jose`) e `JWT_SECRET` (mínimo 32 caracteres em `lib/jwt-key.ts`). Token falso ou expirado é rejeitado com **`401`**.
+   - Confere na coleção `revoked_sessions` se o `jti` do token não foi revogado no logout.
+   - Busca o usuário em `users` e confere se `isSuspended` é falso e se a versão da sessão (`sv`) bate com `sessionVersion` no banco.
+3. **Permissão e isolamento de dono (`requireAdmin` + filtro por `userId`):**
+   - O `userId` usado nas buscas e alterações de `/api/profiles`, `/api/progress` e `/api/devices` vem sempre do **JWT validado** (`req.auth.userId`), nunca do corpo da requisição — impedindo que um usuário acesse ou apague dados de outra conta.
+   - Rotas de `/api/admin/*` passam por `requireAdmin` (`isUserDev`), bloqueando usuários comuns com **`403 Acesso restrito a administradores`**.
+4. **Proteção contra falsificação no OAuth2 (`state` CSRF):**
+   - No login com Discord, `/api/auth/discord/callback` só aceita o retorno se o parâmetro `state` da URL for igual ao cookie `discord_oauth_state` (`httpOnly`) gerado no início do login.
+
+---
+
+## 8. Como Funciona o "Famoso Token" (JWT)
+
+O **JWT (JSON Web Token)** funciona como um **crachá digital assinado** pelo servidor. Em vez de o usuário enviar e-mail e senha em toda requisição, ele faz login uma vez, recebe o token e passa a usá-lo para provar quem é.
+
+1. **Como é criado (`issueSessionJwt` em `server/middleware/auth.ts`):**
+   - Assinado com a biblioteca `jose` usando o algoritmo **HS256** e a chave secreta `JWT_SECRET` (mínimo de 32 caracteres em `lib/jwt-key.ts`).
+   - Possui 3 partes separadas por ponto (`header.payload.signature`). Se qualquer letra do token for alterada por alguém, a assinatura quebra e o servidor rejeita com `401`.
+2. **O que vai dentro do token (`payload`):**
+   - `id`: ID do usuário no MongoDB
+   - `email` e `name`: dados básicos da conta
+   - `typ`: `"session"`
+   - `sv`: `sessionVersion` (versão da sessão para invalidar tokens antigos)
+   - `jti`: identificador único (`randomUUID()`) usado para revogação individual
+   - `iat` e `exp`: data de emissão e expiração (**30 dias**)
+3. **Como o cliente envia o token:**
+   - **Navegador Web:** salvo automaticamente no cookie `wyz_session` com `httpOnly: true` (protegido contra leitura por scripts XSS).
+   - **Apps / Smart TV / Insomnia / Postman:** enviado no cabeçalho HTTP `Authorization: Bearer <seu_token_jwt>`.
+4. **Como o servidor confere e invalida (`requireAuth` e `revokeSessionJwt`):**
+   - Em toda rota protegida, `requireAuth` valida a assinatura com `jwtKey`, checa a validade (`exp`), consulta a coleção `revoked_sessions` pelo `jti` e confirma no MongoDB se `isSuspended` é falso e se `sv === user.sessionVersion`.
+   - Ao chamar `POST /api/auth/logout`, o `jti` do token vai para `revoked_sessions` e aquele token deixa de funcionar na hora.
+
+---
+
+## 9. Mapa do Código — Onde Fica Cada Caso
+
+Se o professor perguntar **"onde está isso no código?"**, use este guia rápido:
+
+| Caso / Funcionalidade | Arquivo no Repositório | O que tem lá dentro |
+| :--- | :--- | :--- |
+| **Subir o servidor Express** | `server/index.ts` | Lê `EXPRESS_PORT`/`PORT` e chama `app.listen(...)` |
+| **Configurar Express e Rotas** | `server/app.ts` | `createExpressApp()`, `cors`, `express.json()`, `cookieParser()`, `/api/health` |
+| **Criar, validar e revogar Token JWT** | `server/middleware/auth.ts` | `issueSessionJwt`, `requireAuth`, `requireAdmin`, `revokeSessionJwt` |
+| **Chave secreta do JWT** | `lib/jwt-key.ts` | `jwtKey` (exige `JWT_SECRET` com mínimo 32 caracteres) |
+| **Conexão com MongoDB** | `lib/db.ts` | `getClientPromise()` e `getDb()` (pool de 10 conexões via `MONGODB_URI`) |
+| **Conexão com Supabase** | `integrations/supabase/client.ts` | `supabase` (`createClient` com variáveis `NEXT_PUBLIC_SUPABASE_*`) |
+| **Cadastro, Verificação, Login e Discord** | `server/routes/auth.ts` | `/signup`, `/confirm-email`, `/login`, `/logout`, `/me`, `/discord/*` |
+| **CRUD de Perfis** | `server/routes/profiles.ts` | `GET`, `POST`, `PATCH`, `DELETE` na coleção `users` (`profiles`) |
+| **CRUD de Progresso de Vídeo** | `server/routes/progress.ts` e `lib/playback-progress.mongo.ts` | `GET`, `POST`, `DELETE` na coleção `watch_progress` (`saveWatchProgressMongo`) |
+| **Dispositivos Conectados** | `server/routes/devices.ts` e `lib/devices.ts` | `listUserDevices` e `revokeDevice` na coleção `devices` |
+| **CRUD Admin de Usuários** | `server/routes/admin.ts` | `GET /users`, `PATCH /users/:id`, `DELETE /users/:id` com `requireAdmin` |
+| **Preços dos Planos** | `lib/plans.ts` e `server/routes/catalog.ts` | `AVAILABLE_PLANS` e rota `GET /api/plans` |
+| **Catálogo e Cache (15 min)** | `lib/catalog.ts`, `lib/kingplus.ts`, `lib/cache.ts` | `loadCatalog()`, integração KingPlus e `getOrFetchWithLock()` |
+| **Telas de Preenchimento (Frontend)** | `app/auth/page.tsx`, `app/profiles/page.tsx`, `app/admin/page.tsx`, `components/settings-content.tsx` | Formulários que disparam `fetch("/api/...")` |
+| **Testes da API Express** | `tests/express-api.test.mjs` | Testes automatizados de `/api/health`, `/api/plans`, `401`, `400` e OAuth2 |
+
+---
+
+## 10. Como Executar e Testar
 
 ```bash
 npm install
