@@ -93,7 +93,27 @@ Definidas em `server/routes/auth.ts` e protegidas por `server/middleware/auth.ts
 
 ---
 
-## 7. Como Executar e Testar
+## 7. Como o Servidor Valida se a Chamada do Usuário é Legítima
+
+Toda requisição que chega ao backend Express passa por camadas de verificação antes de ler ou alterar qualquer dado no banco:
+
+1. **Validação dos dados enviados (`zod` + `ObjectId`):**
+   - As rotas validam o JSON e os parâmetros (`signupSchema`, `loginSchema`, `createProfileSchema`, `saveSchema`, `updateUserSchema` e `ObjectId.isValid(id)`).
+   - Se faltar campo obrigatório, vier tipo errado ou ID inválido, a requisição é barrada na hora com **`400 Bad Request`** sem tocar no banco.
+2. **Verificação de autenticidade do token (`requireAuth` em `server/middleware/auth.ts`):**
+   - Lê o JWT do cookie `wyz_session` (`httpOnly`) ou do cabeçalho `Authorization: Bearer <token>`. Sem token, responde **`401 Não autorizado`**.
+   - Valida a assinatura **HS256** com `jwtVerify` (`jose`) e `JWT_SECRET` (mínimo 32 caracteres em `lib/jwt-key.ts`). Token falso ou expirado é rejeitado com **`401`**.
+   - Confere na coleção `revoked_sessions` se o `jti` do token não foi revogado no logout.
+   - Busca o usuário em `users` e confere se `isSuspended` é falso e se a versão da sessão (`sv`) bate com `sessionVersion` no banco.
+3. **Permissão e isolamento de dono (`requireAdmin` + filtro por `userId`):**
+   - O `userId` usado nas buscas e alterações de `/api/profiles`, `/api/progress` e `/api/devices` vem sempre do **JWT validado** (`req.auth.userId`), nunca do corpo da requisição — impedindo que um usuário acesse ou apague dados de outra conta.
+   - Rotas de `/api/admin/*` passam por `requireAdmin` (`isUserDev`), bloqueando usuários comuns com **`403 Acesso restrito a administradores`**.
+4. **Proteção contra falsificação no OAuth2 (`state` CSRF):**
+   - No login com Discord, `/api/auth/discord/callback` só aceita o retorno se o parâmetro `state` da URL for igual ao cookie `discord_oauth_state` (`httpOnly`) gerado no início do login.
+
+---
+
+## 8. Como Executar e Testar
 
 ```bash
 npm install
