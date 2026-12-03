@@ -1,22 +1,104 @@
 # WyzFlix — Projeto A3 (Versão Express REST)
 
-Cópia acadêmica do **WyzFlix** adaptada para o **Projeto A3**, com **Backend REST em Express (`server/`)**, autenticação externa (**Discord OAuth2**), sessões com **JWT (`jose` HS256)**, persistência em **SGBD na nuvem (MongoDB + Supabase)** e rotas **CRUD** completas.
+Cópia acadêmica do **WyzFlix** adaptada para o **Projeto A3**, com **Backend REST em Express (`server/`)**, autenticação externa (**Discord OAuth2**), sessões com **JWT (`jose` HS256)**, persistência em **SGBD externo na nuvem (MongoDB + Supabase)** e rotas **CRUD** completas.
 
-## Estrutura do Backend Express (`server/`)
-- `server/index.ts` — Inicialização do servidor Express (porta padrão `4000` / `EXPRESS_PORT`)
-- `server/app.ts` — Configuração de CORS, JSON, Cookies e montagem dos roteadores REST
-- `server/middleware/auth.ts` — Middleware JWT (`requireAuth`, `requireAdmin`, emissão e revogação em `revoked_sessions`)
-- `server/routes/auth.ts` — `POST /api/auth/signup`, `confirm-email`, `login`, `logout`, `GET /me`, `GET /discord/login`, `GET /discord/callback`
-- `server/routes/profiles.ts` — CRUD de perfis (`GET`, `POST`, `PATCH`, `DELETE /api/profiles`)
-- `server/routes/progress.ts` — CRUD de progresso (`GET`, `POST`, `DELETE /api/progress`)
-- `server/routes/devices.ts` — Dispositivos (`GET`, `DELETE /api/devices`)
-- `server/routes/admin.ts` — Administração de usuários (`GET`, `PATCH`, `DELETE /api/admin/users`)
-- `server/routes/catalog.ts` — Catálogo e planos (`GET /api/catalog`, `GET /api/plans`)
+---
 
-## Como Executar
+## 1. Requisitos do Projeto A3 Atendidos
+
+| Requisito | Implementação no Projeto | Arquivos Principais |
+| :--- | :--- | :--- |
+| **Framework Express** | Servidor HTTP Express + CORS + Cookies + Routers modulares | `server/index.ts`, `server/app.ts` |
+| **Autenticação externa** | **Discord OAuth2** com proteção CSRF (`state` em cookie `httpOnly`) | `server/routes/auth.ts` (`/discord/login`, `/discord/callback`) |
+| **Uso de JWT** | Assinatura **HS256** (`jose`), Cookie `httpOnly` ou `Bearer Token` e revogação ativa | `server/middleware/auth.ts`, `lib/jwt-key.ts` |
+| **SGBD externo na nuvem** | **MongoDB** (principal, via `MONGODB_URI`) + **Supabase** (complementar) | `lib/db.ts`, `integrations/supabase/client.ts` |
+| **Rotas REST para CRUD** | `GET`, `POST`, `PATCH` e `DELETE` para Perfis, Progresso, Dispositivos e Usuários | `server/routes/profiles.ts`, `progress.ts`, `devices.ts`, `admin.ts` |
+| **Divisão modular** *(opcional)* | Rotas e middlewares separados por domínio em `server/` + serviços em `lib/` | `server/routes/*.ts`, `lib/*` |
+
+---
+
+## 2. Onde e Como o Sistema Conecta no Banco de Dados
+
+O cliente (navegador/TV) **nunca** acessa o banco diretamente. Toda conexão ocorre no servidor:
+
+- **MongoDB (`lib/db.ts`):**
+  - Conectado na nuvem pelas variáveis `MONGODB_URI` (ou `MONGO_URI`) e `MONGODB_DB`.
+  - Utiliza `MongoClient` com pool de até **10 conexões** (`maxPoolSize: 10`), `serverSelectionTimeoutMS: 5000` e `socketTimeoutMS: 45000`, mantendo cache global (`global._mongoClientInstance`) com reconexão automática.
+  - As rotas Express chamam `const db = await getDb()` para ler e gravar nas coleções.
+- **Supabase (`integrations/supabase/client.ts`):**
+  - Cliente oficial `@supabase/supabase-js` configurado com `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+
+---
+
+## 3. Rotas de Cadastro, Verificação, Login e JWT
+
+Definidas em `server/routes/auth.ts` e protegidas por `server/middleware/auth.ts`:
+
+1. **`POST /api/auth/signup`** — Cadastro inicial
+   - Valida `name`, `email` e `password` com `zod` (`8+` caracteres, máx. `72` bytes).
+   - Verifica se o e-mail já existe na coleção `users` (`409` se duplicado).
+   - Gera código de 6 dígitos, faz hash `bcryptjs` da senha e hash HMAC-SHA256 do código.
+   - Grava o desafio temporário na coleção `signup_verifications` (TTL de 15 minutos) e envia o código por e-mail.
+2. **`POST /api/auth/confirm-email`** — Verificação de e-mail
+   - Valida `challengeId` + código de 6 dígitos (até 5 tentativas).
+   - Remove o registro de `signup_verifications`, cria o usuário definitivo em `users` e emite o JWT de sessão (`201`).
+3. **`POST /api/auth/login`** — Login tradicional
+   - Busca o usuário em `users`, valida a senha com `bcrypt.compare`, verifica `isSuspended` e retorna o **JWT** no cookie `wyz_session` (`httpOnly`) e no JSON (`{ token, user }`).
+4. **`POST /api/auth/logout`** — Encerramento de sessão
+   - Grava o `jti` do token na coleção `revoked_sessions` (TTL automático) e limpa os cookies.
+5. **`GET /api/auth/me`** — Dados do usuário autenticado (protegida por `requireAuth`).
+6. **`GET /api/auth/discord/login` e `GET /api/auth/discord/callback`** — Autenticação Externa (Discord OAuth2)
+   - Gera `state` aleatório em cookie `discord_oauth_state` contra CSRF, troca o `code` pelo perfil no Discord (`users/@me`), cria/vincula o usuário em `users` e emite o JWT.
+
+---
+
+## 4. Onde Cada Requisição (`GET`, `POST`, `PATCH`, `DELETE`) Altera no Banco
+
+| Método + Rota Express | Coleção MongoDB | O que lê ou altera no banco |
+| :--- | :--- | :--- |
+| `POST /api/auth/signup` | `signup_verifications` | Insere desafio temporário (`email`, `password` hash, `codeHash`, `expiresAt`) |
+| `POST /api/auth/confirm-email` | `signup_verifications` → `users` | Remove desafio de `signup_verifications` e insere conta em `users` |
+| `POST /api/auth/login` | `users` | Lê usuário, valida senha e `isSuspended`; emite JWT |
+| `POST /api/auth/logout` | `revoked_sessions` | Insere `jti` do JWT com `expiresAt` para invalidar o token |
+| `GET /api/profiles` | `users` | Lê o array `profiles` dentro do documento do usuário |
+| `POST /api/profiles` | `users` | Adiciona novo perfil no array `profiles` (`$push`) |
+| `PATCH /api/profiles/:profileId` | `users` | Atualiza `name` e/ou `avatarUrl` do perfil em `profiles` |
+| `DELETE /api/profiles/:profileId` | `users` | Remove o perfil do array `profiles` (`$pull`) |
+| `GET /api/progress` | `watch_progress` | Lista histórico de reprodução por `userId` e `profileId` |
+| `POST /api/progress` | `watch_progress` | Faz *upsert* de `currentTime`, `duration`, `completed` e `updatedAt` |
+| `DELETE /api/progress` | `watch_progress` | Remove registro de progresso por `userId`, `profileId` e `streamId` |
+| `GET /api/devices` | `devices` | Lista aparelhos conectados ao `userId` |
+| `DELETE /api/devices/:deviceId` | `devices` | Marca o dispositivo como revogado (`revokedAt`) |
+| `GET /api/admin/users` | `users` | Lista contas (sem `password`, restrito a admin/dev) |
+| `PATCH /api/admin/users/:id` | `users` | Atualiza `name`, `email`, `password` (hash `bcryptjs`) e `role` |
+| `DELETE /api/admin/users/:id` | `users` | Exclui o usuário da coleção `users` |
+
+---
+
+## 5. Preços dos Planos e Atualização do Catálogo
+
+- **Planos (`GET /api/plans` — `lib/plans.ts`):**
+  - `plano_1_tela` (**Plano Básico**): **R$ 9,90** / 30 dias (1 tela, 1 perfil, Full HD 1080p)
+  - `plano_2_telas` (**Plano Padrão**): **R$ 16,90** / 30 dias (2 telas, até 3 perfis, Full HD & 4K HDR)
+  - `plano_5_telas` (**Plano Família VIP**): **R$ 24,90** / 30 dias (5 telas, até 5 perfis, Ultra HD 4K Max + Dolby)
+- **Atualização do Catálogo (`GET /api/catalog` — `lib/catalog.ts`, `lib/kingplus.ts`, `lib/cache.ts`):**
+  - Busca filmes, séries e categorias da API **KingPlus (Xtream Codes)**, ordena pelos mais recentes e mantém cache em duas camadas (memória + MongoDB) com TTL de **15 minutos** (`0.25` horas) e trava de concorrência (`getOrFetchWithLock`).
+
+---
+
+## 6. Onde Ficam Telas de Preenchimento vs. Rotas do Backend
+
+- **Telas de preenchimento (Frontend — `app/**/page.tsx` e `components/`):** formulários que enviam `fetch("/api/...")` em `app/auth/page.tsx`, `app/auth/confirm-email/page.tsx`, `app/profiles/page.tsx`, `app/configuracoes/page.tsx` + `components/settings-content.tsx`, `app/planos/page.tsx`, `app/admin/page.tsx` e `app/tv/page.tsx`.
+- **Rotas de requisição (Backend Express — `server/`):** `server/app.ts`, `server/middleware/auth.ts` e `server/routes/*.ts`.
+
+---
+
+## 7. Como Executar e Testar
+
 ```bash
 npm install
 npm run dev:express    # Inicia o Backend REST Express em http://127.0.0.1:4000
+npm run start:express  # Inicia em modo produção
 npm run test:express   # Executa os testes automatizados da API Express
 npm run typecheck      # Verifica tipagem TypeScript
 ```
