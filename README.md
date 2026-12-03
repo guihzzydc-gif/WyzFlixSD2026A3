@@ -16,6 +16,8 @@ Cópia acadêmica do **WyzFlix** adaptada para o **Projeto A3**, com **Backend R
 | **Rotas REST para CRUD** | `GET`, `POST`, `PATCH` e `DELETE` para Perfis, Progresso, Dispositivos e Usuários | `server/routes/profiles.ts`, `progress.ts`, `devices.ts`, `admin.ts` |
 | **Divisão modular** *(opcional)* | Rotas e middlewares separados por domínio em `server/` + serviços em `lib/` | `server/routes/*.ts`, `lib/*` |
 
+> **Escopo das rotas Express vs. Next.js (`app/api/`):** Todas as rotas principais exigidas pelo Projeto A3 (Saúde, Autenticação/OAuth2, JWT, Perfis, Progresso, Dispositivos, Admin de Usuários, Catálogo e Planos) rodam em **Express** dentro de `server/`. As rotas extras da plataforma completa (streaming HLS `/api/video/*`, Watch Party `/api/party/*`, Pix `/api/payments/*`, Smart TV `/api/tv/*` e bot Discord `/api/discord/*`) permanecem em `app/api/` do Next.js.
+
 ---
 
 ## 2. Onde e Como o Sistema Conecta no Banco de Dados
