@@ -113,7 +113,30 @@ Toda requisição que chega ao backend Express passa por camadas de verificaçã
 
 ---
 
-## 8. Como Executar e Testar
+## 8. Como Funciona o "Famoso Token" (JWT)
+
+O **JWT (JSON Web Token)** funciona como um **crachá digital assinado** pelo servidor. Em vez de o usuário enviar e-mail e senha em toda requisição, ele faz login uma vez, recebe o token e passa a usá-lo para provar quem é.
+
+1. **Como é criado (`issueSessionJwt` em `server/middleware/auth.ts`):**
+   - Assinado com a biblioteca `jose` usando o algoritmo **HS256** e a chave secreta `JWT_SECRET` (mínimo de 32 caracteres em `lib/jwt-key.ts`).
+   - Possui 3 partes separadas por ponto (`header.payload.signature`). Se qualquer letra do token for alterada por alguém, a assinatura quebra e o servidor rejeita com `401`.
+2. **O que vai dentro do token (`payload`):**
+   - `id`: ID do usuário no MongoDB
+   - `email` e `name`: dados básicos da conta
+   - `typ`: `"session"`
+   - `sv`: `sessionVersion` (versão da sessão para invalidar tokens antigos)
+   - `jti`: identificador único (`randomUUID()`) usado para revogação individual
+   - `iat` e `exp`: data de emissão e expiração (**30 dias**)
+3. **Como o cliente envia o token:**
+   - **Navegador Web:** salvo automaticamente no cookie `wyz_session` com `httpOnly: true` (protegido contra leitura por scripts XSS).
+   - **Apps / Smart TV / Insomnia / Postman:** enviado no cabeçalho HTTP `Authorization: Bearer <seu_token_jwt>`.
+4. **Como o servidor confere e invalida (`requireAuth` e `revokeSessionJwt`):**
+   - Em toda rota protegida, `requireAuth` valida a assinatura com `jwtKey`, checa a validade (`exp`), consulta a coleção `revoked_sessions` pelo `jti` e confirma no MongoDB se `isSuspended` é falso e se `sv === user.sessionVersion`.
+   - Ao chamar `POST /api/auth/logout`, o `jti` do token vai para `revoked_sessions` e aquele token deixa de funcionar na hora.
+
+---
+
+## 9. Como Executar e Testar
 
 ```bash
 npm install
