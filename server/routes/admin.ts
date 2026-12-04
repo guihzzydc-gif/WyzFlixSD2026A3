@@ -7,6 +7,7 @@ import { isValidPassword } from "../../lib/password-policy";
 import { ensureUserEmailIndex } from "../../lib/user-indexes";
 import { requireAdmin, requireAuth } from "../middleware/auth";
 
+// Rotas administrativas na coleção "users" (exigem JWT válido + permissão requireAdmin)
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
 
@@ -17,6 +18,7 @@ const updateUserSchema = z.object({
   role: z.enum(["admin", "user"]).optional(),
 }).strict();
 
+// GET /api/admin/users -> Lista usuários cadastrados (sem expor o hash da senha)
 adminRouter.get("/users", async (_req, res) => {
   try {
     const db = await getDb();
@@ -32,6 +34,7 @@ adminRouter.get("/users", async (_req, res) => {
   }
 });
 
+// PATCH /api/admin/users/:id -> Atualiza nome, e-mail, senha (bcrypt) ou cargo em "users"
 adminRouter.patch("/users/:id", async (req, res) => {
   const { id } = req.params;
   if (!id || !ObjectId.isValid(id)) {
@@ -71,6 +74,7 @@ adminRouter.patch("/users/:id", async (req, res) => {
   }
 });
 
+// DELETE /api/admin/users/:id -> Remove a conta do usuário da coleção "users"
 adminRouter.delete("/users/:id", async (req, res) => {
   const { id } = req.params;
   if (!id || !ObjectId.isValid(id)) {
@@ -88,3 +92,4 @@ adminRouter.delete("/users/:id", async (req, res) => {
     return res.status(500).json({ success: false, error: "Erro ao remover usuário" });
   }
 });
+

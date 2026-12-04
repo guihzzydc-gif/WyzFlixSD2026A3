@@ -22,6 +22,10 @@ declare global {
   }
 }
 
+/**
+ * Emite um Token JWT assinado com HS256 (biblioteca jose).
+ * Inclui jti (ID único para revogação), sv (versão da sessão) e validade de 30 dias.
+ */
 export async function issueSessionJwt(userId: string, email: string, name: string): Promise<string> {
   const db = await getDb();
   const user = await db.collection("users").findOne({ _id: new ObjectId(userId) });
@@ -43,6 +47,10 @@ export async function issueSessionJwt(userId: string, email: string, name: strin
     .sign(jwtKey);
 }
 
+/**
+ * Revoga um JWT no logout gravando seu jti na coleção "revoked_sessions" do MongoDB
+ * com índice TTL para limpeza automática após a expiração.
+ */
 export async function revokeSessionJwt(token: string): Promise<void> {
   try {
     const { payload } = await jwtVerify(token, jwtKey, {
@@ -74,6 +82,12 @@ export function extractRequestToken(req: Request): string | null {
   return typeof cookieToken === "string" && cookieToken ? cookieToken : null;
 }
 
+/**
+ * Middleware Express de autenticação:
+ * 1) Extrai o JWT do cabeçalho Authorization: Bearer ou do cookie wyz_session.
+ * 2) Valida a assinatura HS256 e expiração.
+ * 3) Verifica se o token não foi revogado (revoked_sessions) e se o usuário está ativo.
+ */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = extractRequestToken(req);
   if (!token) {
@@ -124,9 +138,13 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
+/**
+ * Middleware Express de autorização administrativa: bloqueia usuários comuns com HTTP 403.
+ */
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.auth || !isUserDev(req.auth.userDoc)) {
     return res.status(403).json({ success: false, error: "Acesso restrito a administradores" });
   }
   return next();
 }
+

@@ -32,6 +32,7 @@ function setSessionCookie(res: any, token: string) {
   });
 }
 
+// POST /api/auth/signup -> Inicia o cadastro, gera código de 6 dígitos e grava na coleção "signup_verifications"
 authRouter.post("/signup", async (req, res) => {
   const parsed = signupSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -69,6 +70,7 @@ authRouter.post("/signup", async (req, res) => {
   }
 });
 
+// POST /api/auth/confirm-email -> Valida o código de 6 dígitos, cria o usuário em "users" e emite o JWT
 authRouter.post("/confirm-email", async (req, res) => {
   const challengeId = req.cookies?.["wyz_signup"] || req.body?.challengeId;
   const code = String(req.body?.code || "");
@@ -112,6 +114,7 @@ authRouter.post("/confirm-email", async (req, res) => {
   }
 });
 
+// POST /api/auth/login -> Autentica com e-mail/senha (bcrypt) na coleção "users" e retorna o JWT
 authRouter.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -147,6 +150,7 @@ authRouter.post("/login", async (req, res) => {
   }
 });
 
+// POST /api/auth/logout -> Revoga o JWT atual em "revoked_sessions" e limpa os cookies
 authRouter.post("/logout", async (req, res) => {
   const token = extractRequestToken(req);
   if (token) {
@@ -157,6 +161,7 @@ authRouter.post("/logout", async (req, res) => {
   return res.json({ success: true, message: "Sessão encerrada com sucesso" });
 });
 
+// GET /api/auth/me -> Retorna os dados do usuário autenticado via middleware requireAuth
 authRouter.get("/me", requireAuth, (req, res) => {
   const { userId, email, name, profileId, userDoc } = req.auth!;
   return res.json({
@@ -171,6 +176,7 @@ authRouter.get("/me", requireAuth, (req, res) => {
   });
 });
 
+// GET /api/auth/discord/login -> Inicia autenticação externa Discord OAuth2 com cookie anti-CSRF (state)
 authRouter.get("/discord/login", (req, res) => {
   const clientId = process.env["DISCORD_CLIENT_ID"] || process.env["NEXT_PUBLIC_DISCORD_CLIENT_ID"] || "1510901395346292736";
   const origin = process.env["NEXT_PUBLIC_APP_URL"] || `${req.protocol}://${req.get("host")}`;
@@ -195,6 +201,7 @@ authRouter.get("/discord/login", (req, res) => {
   return res.redirect(url.toString());
 });
 
+// GET /api/auth/discord/callback -> Valida o state, troca o code pelo usuário do Discord e emite JWT
 authRouter.get("/discord/callback", async (req, res) => {
   const code = String(req.query["code"] || "");
   const state = String(req.query["state"] || "");
@@ -263,3 +270,4 @@ authRouter.get("/discord/callback", async (req, res) => {
     return res.status(500).json({ error: "Erro no callback OAuth2 do Discord" });
   }
 });
+

@@ -6,6 +6,7 @@ import { getDb } from "../../lib/db";
 import { hasProfilePin } from "../../lib/profile-security";
 import { requireAuth } from "../middleware/auth";
 
+// Todas as rotas de perfis exigem JWT válido (requireAuth)
 export const profilesRouter = Router();
 profilesRouter.use(requireAuth);
 
@@ -19,6 +20,7 @@ const updateProfileSchema = z.object({
   avatarUrl: z.string().trim().max(500).nullable().optional(),
 }).strict();
 
+// GET /api/profiles -> Lista os perfis do usuário (array profiles em "users")
 profilesRouter.get("/", (req, res) => {
   const rawProfiles = req.auth!.userDoc["profiles"] || [];
   const profiles = rawProfiles.map((p: any) => ({
@@ -35,6 +37,7 @@ profilesRouter.get("/", (req, res) => {
   });
 });
 
+// POST /api/profiles -> Adiciona um novo perfil no array "profiles" do usuário em "users"
 profilesRouter.post("/", async (req, res) => {
   const parsed = createProfileSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -58,6 +61,7 @@ profilesRouter.post("/", async (req, res) => {
   }
 });
 
+// PATCH /api/profiles/:profileId -> Atualiza nome ou avatar de um perfil em "users"
 profilesRouter.patch("/:profileId", async (req, res) => {
   const parsed = updateProfileSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -84,6 +88,7 @@ profilesRouter.patch("/:profileId", async (req, res) => {
   }
 });
 
+// DELETE /api/profiles/:profileId -> Remove um perfil do array "profiles" em "users"
 profilesRouter.delete("/:profileId", async (req, res) => {
   try {
     const { profileId } = req.params;
@@ -100,3 +105,4 @@ profilesRouter.delete("/:profileId", async (req, res) => {
     return res.status(500).json({ success: false, error: "Erro ao remover perfil" });
   }
 });
+

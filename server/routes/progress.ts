@@ -4,6 +4,7 @@ import { getDb } from "../../lib/db";
 import { saveWatchProgressMongo, ensureWatchProgressIndexes } from "../../lib/playback-progress.mongo";
 import { requireAuth } from "../middleware/auth";
 
+// Todas as rotas de progresso exigem JWT válido (requireAuth)
 export const progressRouter = Router();
 progressRouter.use(requireAuth);
 
@@ -16,6 +17,7 @@ const saveSchema = z.object({
   profileId: z.string().optional(),
 });
 
+// GET /api/progress -> Lista histórico de reprodução na coleção "watch_progress"
 progressRouter.get("/", async (req, res) => {
   try {
     await ensureWatchProgressIndexes();
@@ -33,6 +35,7 @@ progressRouter.get("/", async (req, res) => {
   }
 });
 
+// POST /api/progress -> Salva ou atualiza (upsert) o tempo assistido em "watch_progress"
 progressRouter.post("/", async (req, res) => {
   const parsed = saveSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -56,6 +59,7 @@ progressRouter.post("/", async (req, res) => {
   }
 });
 
+// DELETE /api/progress -> Remove um item do histórico na coleção "watch_progress"
 progressRouter.delete("/", async (req, res) => {
   try {
     const streamId = String(req.query["streamId"] || req.body?.streamId || "");

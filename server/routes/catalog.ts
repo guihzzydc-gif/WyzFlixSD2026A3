@@ -10,6 +10,7 @@ const querySchema = z.object({
   type: z.enum(["movies", "series", "anime", "all"]).default("movies"),
 });
 
+// GET /api/catalog -> Retorna filmes/séries/animes via KingPlus com cache de 15 min (exige JWT)
 catalogRouter.get("/catalog", requireAuth, async (req, res) => {
   const parsed = querySchema.safeParse(req.query);
   if (!parsed.success) {
@@ -24,6 +25,8 @@ catalogRouter.get("/catalog", requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/plans -> Retorna os planos e preços disponíveis (lib/plans.ts)
 catalogRouter.get("/plans", (_req, res) => {
   return res.json({ success: true, data: AVAILABLE_PLANS });
 });
+

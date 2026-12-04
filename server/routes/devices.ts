@@ -2,9 +2,11 @@ import { Router } from "express";
 import { listUserDevices, revokeDevice } from "../../lib/devices";
 import { requireAuth } from "../middleware/auth";
 
+// Rotas de dispositivos conectados na coleção "devices" (protegidas por JWT)
 export const devicesRouter = Router();
 devicesRouter.use(requireAuth);
 
+// GET /api/devices -> Lista os aparelhos conectados do usuário autenticado
 devicesRouter.get("/", async (req, res) => {
   try {
     const devices = await listUserDevices(req.auth!.userId);
@@ -14,6 +16,7 @@ devicesRouter.get("/", async (req, res) => {
   }
 });
 
+// DELETE /api/devices/:deviceId -> Revoga o acesso de um dispositivo específico
 devicesRouter.delete("/:deviceId", async (req, res) => {
   const { deviceId } = req.params;
   if (!deviceId) {
@@ -27,3 +30,4 @@ devicesRouter.delete("/:deviceId", async (req, res) => {
     return res.status(500).json({ success: false, error: "Erro ao revogar dispositivo" });
   }
 });
+
