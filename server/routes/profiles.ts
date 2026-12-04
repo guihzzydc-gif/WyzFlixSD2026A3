@@ -10,11 +10,13 @@ import { requireAuth } from "../middleware/auth";
 export const profilesRouter = Router();
 profilesRouter.use(requireAuth);
 
+// Schema Zod para validar criação de perfil (nome obrigatório, avatar opcional)
 const createProfileSchema = z.object({
   name: z.string().trim().min(1).max(32),
   avatarUrl: z.string().trim().max(500).nullable().optional(),
 }).strict();
 
+// Schema Zod para validar edição parcial de perfil
 const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(32).optional(),
   avatarUrl: z.string().trim().max(500).nullable().optional(),
@@ -22,7 +24,9 @@ const updateProfileSchema = z.object({
 
 // GET /api/profiles -> Lista os perfis do usuário (array profiles em "users")
 profilesRouter.get("/", (req, res) => {
+  // req.auth.userDoc já foi carregado do MongoDB pelo middleware requireAuth
   const rawProfiles = req.auth!.userDoc["profiles"] || [];
+  // Mapeia removendo o hash do PIN e expondo apenas se o perfil tem PIN (hasPin)
   const profiles = rawProfiles.map((p: any) => ({
     id: p.id,
     name: p.name,

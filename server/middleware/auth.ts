@@ -72,6 +72,11 @@ export async function revokeSessionJwt(token: string): Promise<void> {
   }
 }
 
+/**
+ * Extrai o token JWT da requisição:
+ * 1) Primeiro tenta o cabeçalho "Authorization: Bearer <token>" (Apps / Smart TV / Postman).
+ * 2) Se não houver, tenta o cookie "wyz_session" (Navegador Web).
+ */
 export function extractRequestToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -95,16 +100,19 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
+    // Verifica assinatura HS256 e claims obrigatórias (exp e iat) usando JWT_SECRET
     const { payload } = await jwtVerify(token, jwtKey, {
       algorithms: ["HS256"],
       requiredClaims: ["exp", "iat"],
     });
 
+    // Garante que é um token de sessão e que o ID tem formato válido de ObjectId do MongoDB
     if (payload["typ"] !== "session" || typeof payload["id"] !== "string" || !ObjectId.isValid(payload["id"])) {
       return res.status(401).json({ success: false, error: "Token de sessão inválido" });
     }
 
     const db = await getDb();
+    // Checa se o jti desse token foi revogado (ex.: usuário clicou em Sair/Logout)
     if (payload.jti) {
       const revoked = await db.collection<{ _id: string }>("revoked_sessions").findOne({ _id: payload.jti });
       if (revoked) {
@@ -112,6 +120,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       }
     }
 
+    // Busca o usuário no MongoDB para confirmar que existe, não está suspenso e a versão da sessão bate
     const user = await db.collection("users").findOne({ _id: new ObjectId(payload["id"]) });
     if (!user || user["isSuspended"] || Number(payload["sv"] || 0) !== Number(user["sessionVersion"] || 0)) {
       return res.status(401).json({ success: false, error: "Sessão inválida ou suspensa" });

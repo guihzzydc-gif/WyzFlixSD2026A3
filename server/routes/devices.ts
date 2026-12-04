@@ -9,6 +9,7 @@ devicesRouter.use(requireAuth);
 // GET /api/devices -> Lista os aparelhos conectados do usuário autenticado
 devicesRouter.get("/", async (req, res) => {
   try {
+    // listUserDevices consulta a coleção "devices" no MongoDB filtrando por userId
     const devices = await listUserDevices(req.auth!.userId);
     return res.json({ success: true, data: devices });
   } catch {
@@ -24,6 +25,7 @@ devicesRouter.delete("/:deviceId", async (req, res) => {
   }
 
   try {
+    // revokeDevice marca revokedAt na coleção "devices" para bloquear o token desse aparelho
     await revokeDevice(req.auth!.userId, deviceId);
     return res.json({ success: true, message: "Dispositivo revogado com sucesso" });
   } catch {

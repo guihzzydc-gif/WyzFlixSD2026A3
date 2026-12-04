@@ -22,6 +22,7 @@ const updateUserSchema = z.object({
 adminRouter.get("/users", async (_req, res) => {
   try {
     const db = await getDb();
+    // projection: { password: 0 } garante que o hash da senha nunca seja enviado na resposta JSON
     const users = await db
       .collection("users")
       .find({}, { projection: { password: 0 } })
@@ -59,11 +60,13 @@ adminRouter.patch("/users/:id", async (req, res) => {
       }
       updateFields["email"] = parsed.data.email;
     }
+    // Se o admin informou nova senha, gera novo hash bcryptjs e marca passwordChangedAt
     if (parsed.data.password !== undefined) {
       updateFields["password"] = await bcrypt.hash(parsed.data.password, 10);
       updateFields["passwordChangedAt"] = new Date();
     }
 
+    // Atualiza o documento do usuário na coleção "users"
     const result = await db.collection("users").updateOne({ _id: new ObjectId(id) }, { $set: updateFields });
     if (result.matchedCount === 0) {
       return res.status(404).json({ success: false, error: "Usuário não encontrado" });
