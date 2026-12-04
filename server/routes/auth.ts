@@ -47,19 +47,23 @@ authRouter.post("/signup", async (req, res) => {
       return res.status(409).json({ error: "Este e-mail já está cadastrado." });
     }
 
+    // Índice TTL: o MongoDB apaga automaticamente o registro assim que "expiresAt" vencer
     const challenges = db.collection("signup_verifications");
     await challenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
+    // Código numérico de 6 dígitos enviado ao e-mail do usuário
     const code = randomInt(100000, 1000000).toString();
+    // challengeId: ID único temporário deste processo de cadastro antes da conta existir em "users"
     const challengeId = randomUUID();
     await challenges.insertOne({
       challengeId,
       email,
       name,
-      password: await bcrypt.hash(password, 10),
+      password: await bcrypt.hash(password, 10), // Salva a senha já criptografada (nunca em texto puro)
+      // codeHash: assinatura HMAC-SHA256 do (challengeId + código) para não guardar o código puro no banco
       codeHash: createHmac("sha256", jwtKey).update(`${challengeId}:${code}`).digest("hex"),
-      attempts: 0,
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      attempts: 0, // Contador de tentativas erradas (limite de 5)
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000), // Expira em 15 minutos
     });
 
     await sendSignupEmail({ to: email, code, userName: name }).catch(() => null);
@@ -72,6 +76,7 @@ authRouter.post("/signup", async (req, res) => {
 
 // POST /api/auth/confirm-email -> Valida o código de 6 dígitos, cria o usuário em "users" e emite o JWT
 authRouter.post("/confirm-email", async (req, res) => {
+  // challengeId identifica qual cadastro pendente está sendo confirmado (vem do cookie ou do body)
   const challengeId = req.cookies?.["wyz_signup"] || req.body?.challengeId;
   const code = String(req.body?.code || "");
   if (typeof challengeId !== "string" || !/^\d{6}$/.test(code)) {
@@ -81,11 +86,13 @@ authRouter.post("/confirm-email", async (req, res) => {
   try {
     const db = await getDb();
     const challenges = db.collection("signup_verifications");
+    // Só aceita o desafio se ainda não expirou e teve menos de 5 tentativas erradas
     const challenge = await challenges.findOne({ challengeId, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } });
     if (!challenge) {
       return res.status(400).json({ error: "Desafio inválido ou expirado." });
     }
 
+    // Recalcula o HMAC-SHA256 com o código digitado e compara em tempo constante (timingSafeEqual evita timing attack)
     const expectedHash = createHmac("sha256", jwtKey).update(`${challengeId}:${code}`).digest("hex");
     if (!timingSafeEqual(Buffer.from(String(challenge["codeHash"]), "hex"), Buffer.from(expectedHash, "hex"))) {
       await challenges.updateOne({ _id: challenge._id }, { $inc: { attempts: 1 } });
@@ -181,6 +188,7 @@ authRouter.get("/discord/login", (req, res) => {
   const clientId = process.env["DISCORD_CLIENT_ID"] || process.env["NEXT_PUBLIC_DISCORD_CLIENT_ID"] || "1510901395346292736";
   const origin = process.env["NEXT_PUBLIC_APP_URL"] || `${req.protocol}://${req.get("host")}`;
   const redirectUri = `${origin}/api/auth/discord/callback`;
+  // state: código aleatório de 24 bytes para garantir que a volta do Discord veio do mesmo navegador (anti-CSRF)
   const state = crypto.randomBytes(24).toString("hex");
 
   res.cookie("discord_oauth_state", state, {
