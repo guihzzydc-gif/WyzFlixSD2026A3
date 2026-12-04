@@ -15,31 +15,45 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
     "baseUrl": ".",
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "next/navigation": [
+        "./src/next-compat/navigation.ts"
+      ],
+      "next/link": [
+        "./src/next-compat/link.tsx"
+      ],
+      "next/image": [
+        "./src/next-compat/image.tsx"
+      ],
+      "next/dynamic": [
+        "./src/next-compat/dynamic.tsx"
       ]
     }
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".next-development/types/**/*.ts",
-    ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-theme-test/types/**/*.ts"
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "server/**/*.ts",
+    "lib/**/*.ts",
+    "components/**/*.tsx",
+    "contexts/**/*.tsx",
+    "hooks/**/*.ts",
+    "integrations/**/*.ts",
+    "app/**/*.tsx",
+    "global.d.ts"
   ],
   "exclude": [
     "node_modules",
+    "dist",
     ".audit",
-    ".npm-cache"
+    ".npm-cache",
+    "app/api",
+    "app/layout.tsx"
   ]
 }

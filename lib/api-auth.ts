@@ -1,7 +1,7 @@
 import { verifyProfileProof } from "@/lib/profile-security";
 import { getDb } from "@/lib/db";
 import { ObjectId } from "mongodb";
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/server/middleware/request-context";
 import { decrypt, getSession } from "@/lib/auth";
 import { verifyDeviceAccessToken } from "@/lib/device-tokens";
 import { isDeviceActive } from "@/lib/devices";

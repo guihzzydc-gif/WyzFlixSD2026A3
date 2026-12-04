@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies } from "@/server/middleware/request-context";
 import { ObjectId } from "mongodb";
 import { jwtKey } from "@/lib/jwt-key";
 import { getDb } from "@/lib/db";

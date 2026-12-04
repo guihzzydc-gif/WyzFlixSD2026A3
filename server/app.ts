@@ -1,48 +1,80 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
+import fs from "node:fs";
+import path from "node:path";
+import { requestContextMiddleware } from "./middleware/request-context";
+import { apiSecurityMiddleware, securityHeadersMiddleware } from "./middleware/security";
 import { adminRouter } from "./routes/admin";
 import { authRouter } from "./routes/auth";
 import { catalogRouter } from "./routes/catalog";
 import { devicesRouter } from "./routes/devices";
+import { discordRouter } from "./routes/discord";
+import { kingplusRouter } from "./routes/kingplus";
+import { mediaRouter } from "./routes/media";
+import { partyRouter } from "./routes/party";
+import { paymentsRouter } from "./routes/payments";
+import { playbackRouter } from "./routes/playback";
 import { profilesRouter } from "./routes/profiles";
 import { progressRouter } from "./routes/progress";
+import { tvRouter } from "./routes/tv";
+import { videoRouter } from "./routes/video";
 
-/**
- * Configura a aplicação Express principal do Projeto A3:
- * - Middlewares globais (CORS, JSON e Cookies)
- * - Rota de saúde (/api/health)
- * - Montagem de todos os roteadores REST por domínio
- */
 export function createExpressApp() {
   const app = express();
+  app.disable("x-powered-by");
 
-  app.use(cors({ origin: true, credentials: true })); // Permite requisições com cookies/credenciais
-  app.use(express.json({ limit: "1mb" }));             // Faz o parse automático de JSON no req.body
-  app.use(cookieParser());                             // Lê cookies (wyz_session, discord_oauth_state, etc.)
+  app.use(securityHeadersMiddleware);
+  app.use(cors({ origin: true, credentials: true }));
+  app.use(
+    express.json({
+      limit: "3mb",
+      verify: (req, _res, buf) => {
+        (req as any).rawBody = buf.toString("utf8");
+      },
+    })
+  );
+  app.use(cookieParser());
+  app.use(requestContextMiddleware);
+  app.use("/api", apiSecurityMiddleware);
 
-  // Rota simples para verificar se o servidor Express está no ar
   app.get("/api/health", (_req, res) => {
     res.json({
       success: true,
-      service: "wyzflix-express-api",
+      service: "wyzflix-express",
       framework: "express",
+      routesMigrated: 71,
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Rotas REST organizadas por recurso
-  app.use("/api/auth", authRouter);         // Cadastro, login, logout, /me e Discord OAuth2
-  app.use("/api/profiles", profilesRouter); // CRUD de perfis do usuário
-  app.use("/api/progress", progressRouter); // CRUD de progresso de vídeo assistido
-  app.use("/api/devices", devicesRouter);   // Listagem e revogação de dispositivos
-  app.use("/api/admin", adminRouter);       // CRUD administrativo de usuários
-  app.use("/api", catalogRouter);           // Catálogo de filmes/séries e planos
+  app.use("/api/admin", adminRouter);
+  app.use("/api/auth", authRouter);
+  app.use("/api/devices", devicesRouter);
+  app.use("/api/discord", discordRouter);
+  app.use("/api/kingplus", kingplusRouter);
+  app.use("/api/party", partyRouter);
+  app.use("/api/payments", paymentsRouter);
+  app.use("/api/playback", playbackRouter);
+  app.use("/api/profiles", profilesRouter);
+  app.use("/api/progress", progressRouter);
+  app.use("/api/tv", tvRouter);
+  app.use("/api/video", videoRouter);
+  app.use("/api", catalogRouter);
+  app.use("/api", mediaRouter);
 
-  // Fallback 404 para rotas inexistentes
-  app.use((_req, res) => {
-    res.status(404).json({ success: false, error: "Rota não encontrada" });
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ success: false, error: "Rota da API não encontrada" });
   });
+
+  const clientDistDir = path.resolve(process.cwd(), "dist", "client");
+  if (fs.existsSync(clientDistDir)) {
+    app.use(express.static(clientDistDir));
+    app.use((req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      return res.sendFile(path.join(clientDistDir, "index.html"));
+    });
+  }
 
   return app;
 }

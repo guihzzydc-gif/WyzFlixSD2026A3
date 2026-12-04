@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db";
 import { ObjectId } from "mongodb";
 import { jwtVerify, SignJWT } from "jose";
-import { cookies } from "next/headers";
+import { cookies } from "@/server/middleware/request-context";
 import { randomUUID } from "node:crypto";
 
 import { jwtKey as key } from "@/lib/jwt-key";

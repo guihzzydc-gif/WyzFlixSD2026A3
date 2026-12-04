@@ -44,7 +44,8 @@ export default function ProfilesPage() {
   }, [isEntering]);
 
   const [profileName, setProfileName] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState(logoWyzFlixDefault.src);
+  const defaultLogoUrl = typeof logoWyzFlixDefault === "string" ? logoWyzFlixDefault : (logoWyzFlixDefault as any).src;
+  const [avatarUrl, setAvatarUrl] = useState(defaultLogoUrl);
   const [profilePin, setProfilePin] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -446,7 +447,7 @@ export default function ProfilesPage() {
                     setIsAdding(true);
                     setProfileName("");
                     setProfilePin("");
-                    setAvatarUrl(logoWyzFlixDefault.src);
+                    setAvatarUrl(defaultLogoUrl);
                   }}
                 >
                   <div

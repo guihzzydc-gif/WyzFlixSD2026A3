@@ -46,7 +46,7 @@ export function WyzToastCard({
         {/* iOS Squircle App Icon com Logo Oficial Wyz */}
         <div className="size-9 rounded-[10px] bg-gradient-to-br from-[var(--t-surface)] via-[var(--t-surface)] to-[var(--t-surface)] p-1 flex items-center justify-center shadow-md shadow-[var(--t-accent)]/30 shrink-0 border border-white/15">
           <img
-            src={logoWyzFlix.src}
+            src={typeof logoWyzFlix === "string" ? logoWyzFlix : (logoWyzFlix as any).src}
             alt="Wyz Logo"
             className="w-7 h-7 object-contain drop-shadow-[0_0_8px_color-mix(in_srgb,_var(--t-accent)_70%,_transparent)]"
           />

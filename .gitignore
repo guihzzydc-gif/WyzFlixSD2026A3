@@ -1,7 +1,5 @@
 node_modules/
-.next/
-.next-development/
-.next-theme-test/
+dist/
 .env*
 !.env.example
 .npm-cache/

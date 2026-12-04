@@ -1,5 +1,12 @@
 declare module "*.css";
 
+interface RequestInit {
+  next?: {
+    revalidate?: number | false;
+    tags?: string[];
+  };
+}
+
 interface UpdateStatusData {
   status: "checking" | "available" | "up-to-date" | "error" | "dev-mode";
   version?: string;
